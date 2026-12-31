@@ -1,0 +1,67 @@
+name: Publish canonical v0.1.0 image
+on:
+  push:
+    paths: ['.github/workflows/canonical.yml']
+    branches: [main]
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/evan-ribbey/admitarr
+  INDEX: sha256:ac6cd016400e170300fa5567781a6d2c870a8b19261a165a5d882a6076c6d532
+  REV: cace9e08a9bf08feb166d4843386b760d08d205f
+jobs:
+  migrate:
+    if: github.repository_id == '1519727456' && github.actor == 'evan-ribbey' && !github.event.repository.private && github.event.before == 'cace9e08a9bf08feb166d4843386b760d08d205f'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - name: Copy the released index without rebuilding
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/v0.1.0" --jq .sha) == "$REV" ]]
+          gh release download v0.1.0 -R "$GITHUB_REPOSITORY" -p image.json
+          jq -e --arg d "$INDEX" --arg r "$REV" '.digest==$d and .revision==$r' image.json
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in v0.1.0 sha-$REV 0.1 latest; do
+            skopeo copy --authfile "$DOCKER_CONFIG/config.json" --all --preserve-digests --retry-times 3 "docker://$IMAGE-server@$INDEX" "docker://$IMAGE:$tag"
+          done
+          gh api users/evan-ribbey/packages/container/admitarr | jq -e '.visibility=="public"'
+      - name: Verify anonymous pulls and index digests
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG=$(mktemp -d)
+          for tag in latest v0.1.0 0.1 sha-$REV; do
+            [[ $(skopeo inspect --raw "docker://$IMAGE:$tag" | sha256sum | cut -d' ' -f1) == "${INDEX#sha256:}" ]]
+          done
+          for arch in amd64 arm64; do
+            docker pull --platform "linux/$arch" "$IMAGE@$INDEX"
+          done
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-name: ghcr.io/evan-ribbey/admitarr
+          subject-digest: ${{ env.INDEX }}
+  notes:
+    needs: migrate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Update the installation instructions, keeping original signed assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view v0.1.0 -R "$GITHUB_REPOSITORY" --json body --jq .body > notes
+          grep -Fq "$INDEX" notes
+          sed -i "s|ghcr.io/evan-ribbey/admitarr-server|$IMAGE|g;s|blob/$REV/docs/RELEASE.md|blob/main/docs/RELEASE.md|;s/new image name and index digest/stable index digest/" notes
+          printf '\nThe original signed metadata lists the launch package, `admitarr-server`. Both names refer to the same image digest for this release. Use the current Compose examples for the canonical path.\n' >> notes
+          gh release edit v0.1.0 -R "$GITHUB_REPOSITORY" --notes-file notes

@@ -40,7 +40,7 @@ In the [admin dashboard](docs/ADMIN.md), choose **New invitation**. Pick the opt
 
 Copy the link before closing the dialog and send it privately. You can check progress or revoke the invitation from the dashboard. The [CLI](docs/OPERATIONS.md) supports the same tasks.
 
-**Coming in 0.2.0** · [Customize the wizard and link previews](docs/BRANDING.md) with your sign-in name, welcome message, tips and artwork.
+**Coming in 0.2.0** · [Customize the wizard and link previews](docs/BRANDING.md) with your sign-in name, welcome message, tips and artwork. You can also [reuse Pocket ID branding](docs/BRANDING.md#reuse-pocket-id-branding) on builds after RC1.
 
 ## Run Admitarr
 

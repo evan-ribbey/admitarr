@@ -251,12 +251,20 @@ func main() {
 		handler, err := c.Handler()
 		must(err)
 		must(db.Preflight())
+		if enabled("BRAND_FROM_POCKET_ID") {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			issuer := origin("POCKET")
+			client := apiClient()
+			go brand.SyncPocketID(ctx, issuer, client, false)
+		}
 		serve("127.0.0.1:8487", handler)
 	case "seerr-bridge":
 		welcome, jf, seerr := origin("URL"), origin("JELLYFIN"), origin("SEERR")
 		distinct(seerr, welcome, jf)
 		serve(":8485", web.Bridge(welcome, jf, seerr))
 	case "serve", "doctor":
+		syncBrand := enabled("BRAND_FROM_POCKET_ID")
 		brand, err := branding.New(dir, env)
 		must(err)
 		a := web.App{Brand: brand, DB: db, Origin: origin("URL"), Jellyfin: origin("JELLYFIN"), Seerr: origin("SEERR")}
@@ -307,6 +315,12 @@ func main() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			go cleanupExpired(ctx, db, interval)
+		}
+		if syncBrand {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			client := apiClient()
+			go brand.SyncPocketID(ctx, a.Pocket.Origin, client, true)
 		}
 		serve(":8484", a.Handler())
 	default:

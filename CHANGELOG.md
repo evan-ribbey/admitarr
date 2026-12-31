@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.2.0-rc.2
+
+Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.2` to test automatic Pocket ID branding. The stable image remains on v0.1.0.
+
 
 - Set `ADMITARR_BRAND_FROM_POCKET_ID=true` to reuse the Pocket ID instance name, logo and background. Explicit environment settings and dashboard overrides still take priority.
+- Admitarr refreshes public branding at startup and hourly without sending an API key. PNG and JPEG artwork must meet the existing image limits.
+- Upgrading from RC1 requires no data migration. Forward the new setting to both the wizard and dashboard to enable sync. See the [RC2 upgrade guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.2/docs/RELEASE.md#testing-rc2).
 
 ## v0.2.0-rc.1
 

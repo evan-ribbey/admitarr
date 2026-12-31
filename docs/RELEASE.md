@@ -29,15 +29,19 @@ docker compose exec -T admitarr /admitarr doctor
 
 Check the reported version against the [release notes](https://github.com/evan-ribbey/admitarr/releases). Test a disposable invitation and, if enabled, the [Seerr helper](SEERR.md#start-the-helper).
 
-## Testing RC1
+## Testing RC2
+
+**Already on RC1?** Back up the stack and change the shared image to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.2`. Keep your current mounts and secrets. For [Pocket ID branding](BRANDING.md#reuse-pocket-id-branding), add the new entry under `x-brand` and set `ADMITARR_BRAND_FROM_POCKET_ID=true` in `.env`. Without the shared block, add the entry to both `admitarr` and `admitarr-admin` under `environment`. Then [start and confirm](#start-and-confirm). Clear any guest settings that should inherit Pocket ID values and reload the welcome page.
+
+### From stable or an earlier development build
 
 Use the existing stack directory, Compose project and enabled profiles. Keep your current `.env`, `secrets/`, service URLs and local overrides.
 
 1. [Back up the stopped stack](#before-replacing-containers), including a private copy of your Compose files and environment.
 2. Run `sudo install -d -o 65532 -g 65532 -m 0700 data/branding`. If upgrading a development build, also [move existing overrides](BRANDING.md#upgrading-an-existing-stack).
-3. Edit the shared `x-runtime.image` in your local Compose file to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.1`. Update any independent image references too. Under the wizard’s volumes, keep `./data:/data` and add `./data/branding:/data/branding:ro`. The dashboard retains writable access via `./data:/data`.
+3. Edit the shared `x-runtime.image` in your local Compose file to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.2`. Update any independent image references too. Under the wizard’s volumes, keep `./data:/data` and add `./data/branding:/data/branding:ro`. The dashboard retains writable access via `./data:/data`.
 4. Compare with the [host example](../examples/compose.yaml) if you need the new environment defaults. The dashboard editor works without the optional branding variables. Older Compose files can default cleanup to zero. Set `ADMITARR_PRUNE_INTERVAL=24h` to explicitly enable daily cleanup.
-5. Verify `docker compose --profile operator config --images`, then [start and confirm](#start-and-confirm). Test both the wizard and dashboard before issuing a real invitation. The `rc` alias tracks future candidates. Use the exact version to stay on RC1.
+5. Verify `docker compose --profile operator config --images`, then [start and confirm](#start-and-confirm). Test both the wizard and dashboard before issuing a real invitation. The `rc` alias tracks future candidates. Use the exact version to stay on RC2.
 
 ## Upgrade and rollback
 
@@ -146,7 +150,7 @@ Checksums detect changed downloads. Verify the source of the checksums independe
 
 ## Publish
 
-**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact version such as `v0.2.0-rc.1` or `v0.2.0`. For a candidate, set the variable before merging the reviewed PR that updates `VERSION` and the changelog heading. The **Tag release candidate** workflow creates the matching tag once on protected main and dispatches **Release** on that tag. You can also run **Tag release candidate** manually on main if the tag does not exist. For a stable release, push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
+**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact version such as `v0.2.0-rc.2` or `v0.2.0`. For a candidate, set the variable before merging the reviewed PR that updates `VERSION` and the changelog heading. The **Tag release candidate** workflow creates the matching tag once on protected main and dispatches **Release** on that tag. You can also run **Tag release candidate** manually on main if the tag does not exist. For a stable release, push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
 
 | Tag | Purpose |
 | --- | --- |

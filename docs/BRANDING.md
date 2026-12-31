@@ -2,11 +2,11 @@
 
 # Make invitations feel familiar
 
-**Available in v0.2.0-rc.1.** Follow the [RC1 upgrade guide](RELEASE.md#testing-rc1) to try these settings. The v0.1.0 image ignores them.
+**Available in v0.2.0-rc.2.** Follow the [RC2 upgrade guide](RELEASE.md#testing-rc2) to try these settings. The v0.1.0 image ignores them.
 
 ## Reuse Pocket ID branding
 
-**Unreleased.** This option requires a build after RC1. It defaults to off. To enable it, add this line to `.env`.
+**New in RC2.** It defaults to off. To enable it, add this line to `.env`.
 
 ```dotenv
 ADMITARR_BRAND_FROM_POCKET_ID=true

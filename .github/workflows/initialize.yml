@@ -1,0 +1,18 @@
+name: Initialize public image namespace
+on: push
+permissions:
+  contents: read
+  packages: write
+jobs:
+  initialize:
+    if: github.repository_id == '1519727456' && github.actor == 'evan-ribbey' && github.ref == 'refs/heads/main' && github.event.before == '188b762109524cbde6163db8ea81bae7b957e22c'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reserve a new package with a metadata-only image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image=ghcr.io/evan-ribbey/admitarr-server:bootstrap
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf 'FROM scratch\nLABEL org.opencontainers.image.source="https://github.com/evan-ribbey/admitarr"\nLABEL org.opencontainers.image.description="Admitarr server"\n' | docker build -t "$image" -
+          docker push "$image"

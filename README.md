@@ -45,7 +45,7 @@ The [default Compose file](examples/compose.yaml) pulls `ghcr.io/evan-ribbey/adm
 
 ### First install
 
-Download [compose.yaml](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml) and [.env.example](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example). These commands create a new directory and save the example as `.env`. No Git checkout is needed.
+**1. Download the two files** on your Linux Docker host. Save [compose.yaml](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml) and [.env.example](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example). These commands create a new directory and save the example as `.env`. No Git checkout is needed.
 
 ```sh
 mkdir -m 700 admitarr &&
@@ -54,7 +54,44 @@ curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/
 curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example -o .env
 ```
 
-[Finish setup](docs/QUICKSTART.md#1-prepare-the-host) from the storage step. Prepare the data directory, choose dashboard sign-in, edit `.env` and configure your proxy before starting Compose.
+**2. Prepare data and secrets** inside the new `admitarr` directory. The containers run as UID and GID 65532. Keep `data/` for invitations and progress across upgrades.
+
+```sh
+sudo install -d -o 65532 -g 65532 -m 0700 data
+mkdir -m 0700 secrets
+```
+
+**3. Choose one dashboard sign-in method.**
+
+**Local key** · Generate a key once. This command refuses to overwrite an existing key.
+
+```sh
+( umask 077; set -C; openssl rand -hex 32 > secrets/admin ) &&
+  sudo chown 65532:65532 secrets/admin
+```
+
+Use `sudo cat secrets/admin` in a private terminal to retrieve the key. Save it in a password manager. For remote access, [open the dashboard over SSH](docs/ADMIN.md#open-the-dashboard).
+
+<details>
+<summary>Use Pocket ID instead of a local key</summary>
+
+[Register the OIDC client](docs/ADMIN.md#pocket-id-sign-in) and configure the dashboard URL, client ID and allowed group name in `.env`. Save only the client secret in `secrets/admin-oidc`, then run the following commands.
+
+```sh
+chmod 0400 secrets/admin-oidc &&
+  sudo chown 65532:65532 secrets/admin-oidc
+```
+
+</details>
+
+**4. Configure and start Admitarr.** Replace the four example URLs at the top of `.env` with your HTTPS origins. [Route the guest hostname](docs/QUICKSTART.md#3-choose-one-proxy-layout) to `http://127.0.0.1:8484` on the host.
+
+```sh
+docker compose config --quiet &&
+  docker compose up -d --pull always --wait
+```
+
+[Open the dashboard](docs/ADMIN.md#open-the-dashboard) and [send your first invitation](docs/QUICKSTART.md#5-send-a-first-invitation).
 
 ### Optional features
 

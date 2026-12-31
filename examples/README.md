@@ -1,0 +1,41 @@
+# Choose a Compose example
+
+Copy **one base** to `compose.yaml` in the repository root. Git ignores your copy. Keep `.env`, `data/` and `secrets/` beside it. Run commands from that directory so relative paths point to your checkout. Review template updates manually when upgrading.
+
+| Proxy location | Base to copy | Wizard target |
+| --- | --- | --- |
+| Linux host or host-networked tunnel | [compose.yaml](compose.yaml) | `http://127.0.0.1:8484` |
+| Shared Docker network, source build | [bridge/compose.yaml](bridge/compose.yaml) | `http://admitarr:8484` |
+| Shared Docker network, pinned image | [bridge/compose.release.yaml](bridge/compose.release.yaml) | `http://admitarr:8484` |
+
+## Host or bridge
+
+- **Host** is the default. It includes the [dashboard](../docs/ADMIN.md#start-the-dashboard) on loopback port 8487. Prepare a local key or [Pocket ID sign-in](../docs/ADMIN.md#pocket-id-sign-in) first. Keep `ADMITARR_LOOPBACK_ONLY` enabled. For GHCR, replace `build: .` under `x-runtime` with the commented `image` line and [set the digest](../docs/RELEASE.md).
+- **Bridge** connects to the existing external network named by `PROXY_NETWORK`. The wizard listens on the container network. Manage invitations with the [CLI](../docs/OPERATIONS.md) or add the dashboard separately. A bridge-networked proxy cannot reach the host’s loopback dashboard at its own `127.0.0.1`.
+
+Both the host base and the dashboard overlay support a [dedicated host or shared `/admin` path](../docs/ADMIN.md#dashboard-url). Both the host and bridge release bases include optional operator and Seerr profiles.
+
+## Optional overlays
+
+Set `COMPOSE_FILE` in `.env` only if combining files. Start with your local `compose.yaml`, then append paths separated by `:` on Linux. Include `compose.override.yaml` explicitly if you use one. Keep the same order for every command.
+
+| File | Compatible base | Purpose |
+| --- | --- | --- |
+| [compose.admin.yaml](compose.admin.yaml) | Pinned GHCR bases without a dashboard | Add a Linux host-loopback dashboard on the same digest |
+| [compose.admin-provision.yaml](compose.admin-provision.yaml) | Any stack with admitarr-admin | Allow new Pocket ID accounts from the console |
+| [compose.tailscale.yaml](compose.tailscale.yaml) | Any | Pin outbound Jellyfin observation to a private peer |
+| [bridge/compose.host.yaml](bridge/compose.host.yaml) | Bridge only | Publish the wizard on host loopback while retaining bridge isolation |
+| [bridge/compose.provision.yaml](bridge/compose.provision.yaml) | Bridge source only | Add the one-shot Pocket ID operator |
+| [bridge/compose.seerr.yaml](bridge/compose.seerr.yaml) | Bridge source only | Add the Seerr helper and enable it in the wizard |
+
+## Migrate an existing checkout
+
+> [!WARNING]
+> Older revisions tracked the root Compose files. Updating removes unmodified tracked copies and can conflict with local edits. Back up your deployment files privately outside the checkout **before pulling**. Keep your data, secrets, project name and image digest.
+
+1. Record which files your running stack uses, including any Komodo settings. If you modified tracked files, preserve those edits before updating. A fresh checkout is an option for reviewing changes without touching the live directory.
+2. To keep the previous network layout, restore your saved base as `compose.yaml` or copy the matching bridge base above. Keep local overrides. Update overlay paths in `.env` and Komodo. For example, a previous release stack with a loopback port and private observer becomes `COMPOSE_FILE=compose.yaml:examples/bridge/compose.host.yaml:examples/compose.tailscale.yaml`.
+3. To switch to host networking, start from the default instead. Remove the bridge overlays, retain your observer settings and check that your proxy can reach host loopback. Do not combine host networking with port mappings.
+4. Run `docker compose config --quiet` and verify the selected image, volumes and tunnel target before recreating services. Keep one writer stack per data directory. Run [doctor](../docs/OPERATIONS.md) afterward.
+
+For a checkout pinned to an older release tag, use the Compose layout documented at that tag.

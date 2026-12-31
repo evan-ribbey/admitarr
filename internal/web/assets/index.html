@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Guest setup · Admitarr</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer blocking="render" src="/assets/app.js"></script>
+</head>
+<body>
+<main>
+  {{template "poster"}}
+  <article>
+    <ol id="steps" aria-label="Setup progress" hidden>
+      <li>Passkey</li><li>Jellyfin</li><li>TV</li><li>Seerr</li>
+    </ol>
+    <div id="label">Guest invitation</div>
+    <h1 tabindex="-1">You’re invited</h1>
+    <p id="body">Sign in to Pocket ID and Jellyfin to start watching. You can also connect a TV and request movies or shows through Seerr.</p>
+    <noscript>Turn on JavaScript and reload this page to open your invitation.</noscript>
+    <div id="controls"></div>
+    <p id="notice" role="status" aria-atomic="true"></p>
+  </article>
+</main>
+</body>
+</html>

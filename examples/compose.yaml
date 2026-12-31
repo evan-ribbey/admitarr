@@ -1,0 +1,98 @@
+# Copy to ./compose.yaml in the repository root. Keep local settings in .env.
+# Linux host proxy or cloudflared: http://127.0.0.1:8484
+# For GHCR replace "build: ." with the image line below and set ADMITARR_DIGEST.
+x-runtime: &runtime
+  build: .
+  # image: ghcr.io/evan-ribbey/admitarr-server@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-origins: &origins
+  ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+  ADMITARR_JELLYFIN: ${ADMITARR_JELLYFIN:?Set Jellyfin origin}
+  ADMITARR_SEERR: ${ADMITARR_SEERR:?Set Seerr origin}
+
+services:
+  admitarr:
+    <<: *runtime
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    volumes:
+      - ./data:/data
+    environment:
+      <<: *origins
+      ADMITARR_LOOPBACK_ONLY: "true"
+      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-0}
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_SEERR_BRIDGE: ${ADMITARR_SEERR_BRIDGE:-false}
+
+  # Private console. Prepare ./secrets/admin or ./secrets/admin-oidc (docs/ADMIN.md).
+  # The admin command always binds 127.0.0.1:8487. Forward only the configured admin prefix or dedicated host.
+  admitarr-admin:
+    <<: *runtime
+    command: ["admin"]
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "/admitarr", "admin-healthcheck"]
+      interval: 30s
+      timeout: 4s
+    volumes:
+      - ./data:/data
+      - type: bind
+        source: ./secrets/admin${ADMITARR_ADMIN_OIDC_CLIENT_ID:+-oidc}
+        target: /run/secrets/admin${ADMITARR_ADMIN_OIDC_CLIENT_ID:+-oidc}
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_ADMIN_KEY_FILE: /run/secrets/admin
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_ADMIN_OIDC_CLIENT_ID: ${ADMITARR_ADMIN_OIDC_CLIENT_ID:-}
+      ADMITARR_ADMIN_OIDC_GROUP: ${ADMITARR_ADMIN_OIDC_GROUP:-}
+      ADMITARR_ADMIN_OIDC_SECRET_FILE: "${ADMITARR_ADMIN_OIDC_CLIENT_ID:+/run/secrets/admin-oidc}"
+      ADMITARR_ADMIN_ORIGIN: ${ADMITARR_ADMIN_ORIGIN:-}
+      # For a shared hostname set the origin to ADMITARR_URL and preserve /admin at the proxy.
+      ADMITARR_ADMIN_BASE_PATH: ${ADMITARR_ADMIN_BASE_PATH:-}
+
+  # Optional. Proxy the three helper paths on the Seerr hostname to 127.0.0.1:8485.
+  admitarr-seerr:
+    <<: *runtime
+    profiles: [seerr]
+    command: ["seerr-bridge"]
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    environment:
+      <<: *origins
+      ADMITARR_LOOPBACK_ONLY: "true"
+    healthcheck:
+      test: ["CMD", "/admitarr", "bridge-healthcheck"]
+      interval: 30s
+      timeout: 4s
+
+  # Only for NEW Pocket ID accounts. The operator needs no host network.
+  operator:
+    <<: *runtime
+    profiles: [operator]
+    command: ["provision", "-help"]
+    logging:
+      driver: none
+    volumes:
+      - ./data:/data
+      - ./secrets/operator:/run/secrets/operator:ro
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_POCKET_GROUP_ID: ${ADMITARR_POCKET_GROUP_ID:-}
+      ADMITARR_OPERATOR_KEY_FILE: /run/secrets/operator
+    healthcheck:
+      disable: true

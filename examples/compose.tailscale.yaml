@@ -1,0 +1,11 @@
+# Outbound only. Works with either Compose base and any ingress.
+services:
+  admitarr:
+    environment:
+      ADMITARR_JELLYFIN_ROUTE: tailscale
+      ADMITARR_JELLYFIN_API: ${ADMITARR_JELLYFIN_API:?Set the peer HTTPS origin}
+      ADMITARR_JELLYFIN_TAILSCALE_IP: ${ADMITARR_JELLYFIN_TAILSCALE_IP:?Set the destination Tailscale IP}
+      ADMITARR_JELLYFIN_PROVIDER: ${ADMITARR_JELLYFIN_PROVIDER:?Set the exact OIDC provider ID}
+      ADMITARR_JELLYFIN_KEY_FILE: /run/secrets/jellyfin
+    volumes:
+      - ./secrets/observer:/run/secrets/jellyfin:ro

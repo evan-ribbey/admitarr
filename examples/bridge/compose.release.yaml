@@ -1,0 +1,62 @@
+# Standalone Komodo stack. Use the 64 hex digits of the multi-platform digest.
+x-runtime: &runtime
+  image: ghcr.io/evan-ribbey/admitarr-server@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [proxy]
+
+x-origins: &origins
+  ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+  ADMITARR_JELLYFIN: ${ADMITARR_JELLYFIN:?Set Jellyfin origin}
+  ADMITARR_SEERR: ${ADMITARR_SEERR:?Set Seerr origin}
+
+services:
+  admitarr:
+    <<: *runtime
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    volumes:
+      - ./data:/data
+    environment:
+      <<: *origins
+      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-0}
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_SEERR_BRIDGE: ${ADMITARR_SEERR_BRIDGE:-false}
+
+  admitarr-seerr:
+    <<: *runtime
+    profiles: [seerr]
+    command: ["seerr-bridge"]
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    environment: *origins
+    healthcheck:
+      test: ["CMD", "/admitarr", "bridge-healthcheck"]
+      interval: 30s
+      timeout: 4s
+
+  operator:
+    <<: *runtime
+    profiles: [operator]
+    command: ["provision", "-help"]
+    logging:
+      driver: none
+    volumes:
+      - ./data:/data
+      - ./secrets/operator:/run/secrets/operator:ro
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_POCKET_GROUP_ID: ${ADMITARR_POCKET_GROUP_ID:-}
+      ADMITARR_OPERATOR_KEY_FILE: /run/secrets/operator
+    healthcheck:
+      disable: true
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}

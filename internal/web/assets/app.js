@@ -1,0 +1,470 @@
+'use strict';
+const el = selector => document.querySelector(selector);
+const controls = el('#controls');
+const notice = el('#notice');
+let enrollment, enrollmentOpened=false, invitation = location.hash.slice(1);
+// Keep only the public record ID across reloads, never the bearer secret.
+// Bind recovery before redemption, even if the response and cookie are lost.
+function bindInvite(id){
+  inviteID=/^[A-Z2-7]{26}$/.test(id)?id:'invalid';
+  history.replaceState({inviteID},'','/');
+}
+let inviteID=history.state?.inviteID;
+if(invitation) bindInvite(invitation.split('.')[0]);
+// A new invitation in this same tab changes only the fragment. Start with fresh in-memory state.
+window.addEventListener('hashchange',()=>{if(location.hash.length>1) location.reload();});
+let retryAt=0;
+let state, timer, deadline, busy=false, recovering=false, failures=0;
+
+function unavailable(changed=false){
+  clearTimeout(timer);
+  resetSeerr();
+  const hadState=!!state;
+  state=enrollment=invitation=undefined;
+  recovering=false;
+  el('#steps').hidden=true;
+  el('#label').textContent='Guest invitation';
+  el('#footer').textContent='Private screening';
+  if(!inviteID && !hadState){
+    show('Have an invitation?', 'Open the full link your host sent you. If you already started, use the same browser to pick up where you left off.');
+    return;
+  }
+  if(changed && inviteID && !hadState){
+    show('Reopen your invitation','Open the original link in the browser where you started. On another device, use the same link and choose Continue setup to follow the guide without saving progress.');
+    return;
+  }
+  show(changed?'Setup changed in another tab':'Invitation unavailable',
+    changed?'Continue in the other tab. To switch guests, reopen the invitation you want to use.':'This link may have expired or been revoked. Open the latest link from your host or ask for a new one.');
+}
+
+async function api(path, data, probe=false){
+  const headers={};
+  if(inviteID && path!=='redeem') headers['X-Admitarr-Invite']=inviteID;
+  const options={headers,redirect:'error',signal:AbortSignal.timeout(15000)};
+  if(data){
+    options.method='POST';
+    headers['Content-Type']='application/json';
+    headers['X-Admitarr']='1';
+    options.body=JSON.stringify(data);
+  }
+  const response=await fetch('/api/'+path,options);
+  if(probe) return response;
+  if(response.status===412||response.status===401){
+    unavailable(response.status===412);
+    return null;
+  }
+  return response;
+}
+
+// Reconcile an uncertain write with a read. Never replay redemption,
+// confirmation, TV approval or Seerr authentication on a network failure.
+function recover(delay){
+  recovering=true;
+  notice.textContent='Connection interrupted. Checking saved progress…';
+  if(!el('#retry')) action('Retry',()=>{failures=0;request();}).id='retry';
+  failures++;
+  if(failures<=5){
+    const backoff=Math.min(30000,1500*2**failures)+Math.random()*500;
+    retryAt=Date.now()+Math.max(delay,backoff);
+    resumeRecovery();
+  }else notice.textContent='Check your connection, then choose Retry to load your saved progress.';
+}
+
+function resumeRecovery(){
+  if(document.hidden || failures>5)return;
+  clearTimeout(timer);
+  timer=setTimeout(()=>request(),Math.max(0,retryAt-Date.now()));
+}
+
+function action(text, run, primary=false) {
+  const link = typeof run === 'string';
+  const item = document.createElement(link?'a':'button');
+  item.textContent=text.replace(/ ↗$/,'');
+  if(text.endsWith(' ↗')){
+    item.dataset.external='true';
+    item.setAttribute('aria-label',item.textContent+' (opens in a new tab)');
+  }
+  if(primary) item.className='primary';
+  if(link){item.href=run; item.target='_blank'; item.rel='noopener noreferrer';}
+  else item.onclick=run;
+  controls.append(item);
+  return item;
+}
+function show(title, body) {
+  document.title=title+' · Admitarr';
+  notice.classList.remove('error');
+  controls.replaceChildren();
+  notice.textContent='';
+  el('h1').textContent=title;
+  el('#body').textContent=body;
+}
+let viewed, checking=false, queued;
+function navigate(delta){
+  if(busy){
+    if(checking) queued={step:viewed,delta};
+    return;
+  }
+  if(state.guide){
+    draw({...state,step:viewed+delta});
+  }else if(delta<0 || viewed<state.step){
+    // Review instructions without rewriting earlier evidence or rerunning checks.
+    draw(state,viewed+delta);
+  }else{
+    request('next');
+  }
+}
+
+function navigation(step){
+  const row=document.createElement('div');
+  row.className='navigation';
+  if(step>0) row.append(action('Back',()=>navigate(-1)));
+  if(step<4) row.append(action(step===3?'Finish':'Next',()=>navigate(1)));
+  controls.append(row);
+}
+
+function draw(s,step=s.step){
+  clearTimeout(timer);
+  resetSeerr();
+  const sameStep=viewed===step;
+  viewed=step;
+  const reviewing=step<s.step;
+  state=s;
+  if(!s.guide) bindInvite(s.inviteID);
+  recovering=false;
+  if(!sameStep) failures=0;
+  if(s.step===4 || (s.step>0 && (enrollmentOpened || s.evidence[0]==='credential-present'))) enrollment=undefined;
+  const steps=el('#steps');
+  steps.hidden=false;
+  [...steps.children].forEach((item,i)=>{
+    item.removeAttribute('aria-current');
+    item.className='';
+    item.removeAttribute('aria-label');
+    if(i===step) item.setAttribute('aria-current','step');
+    if(i<step){
+      const skipped=s.evidence[i]==='skipped';
+      item.className=skipped?'skipped':'done';
+      item.setAttribute('aria-label',item.textContent+(skipped?', skipped':s.guide||s.evidence[i]==='manual'?', reviewed':', complete'));
+    }
+  });
+  el('#label').textContent=step===4?'END OF GUIDE':'STEP '+(step+1)+' OF 4';
+  el('#footer').textContent=s.guide?'SETUP GUIDE  /  PROGRESS NOT SAVED':'GUEST  /  '+s.name;
+  const skip=()=>action('Skip for now',()=>request('skip')).className='quiet';
+  const emailHelp='Need a passkey? Open Pocket ID and choose “Other ways to sign in” → “Email me a login code”. Enter the code, then choose “Add passkey”. If email isn’t available or the code doesn’t arrive, ask your host for help.';
+  if(step===0){
+    if(enrollment && s.provisioned){
+      show('Create your passkey','Open your one-time link below. In Pocket ID, choose “Sign in”, then “Add passkey”. Use your face, fingerprint or device PIN to save it, then return to this tab.');
+      action('Set up Pocket ID ↗',()=>{
+        enrollmentOpened=true;
+        window.open(enrollment,'_blank','noopener,noreferrer');
+      },true);
+    }else if(s.provisioned){
+      show('Continue setup','Your one-time link was already issued. Finish in the original Pocket ID tab, then choose Next. If you closed it, try signing in below.\n\n'+emailHelp);
+      action('Open Pocket ID ↗',s.pocket,true);
+    }else{
+      show(s.guide?'Continue setup':'Use your Pocket ID account',
+        (s.guide?'If you already have a passkey, choose Next to sign in to Jellyfin.':'Already have a passkey for this account? Choose Next.')+'\n\n'+emailHelp);
+      action('Open Pocket ID ↗',s.pocket,true);
+    }
+    if(s.check && !reviewing){
+      notice.textContent='Checking for a saved passkey. You can also choose Next.';
+      action('Check passkey',()=>request('check'));
+      if(!sameStep) deadline=Date.now()+300000;
+      schedule();
+    }
+  }else if(step===1){
+    show('Sign in to Jellyfin','Open Jellyfin and choose Pocket ID. Sign in with your passkey, then return here when you see your library.\n\nIf you’re denied access, ask your host to check your Jellyfin group in Pocket ID.');
+    action('Open Jellyfin ↗',s.jellyfin,true);
+    if(s.observe && !reviewing){
+      notice.textContent='Checking for your sign-in. If your library is already open, choose Next.';
+      action('Check sign-in',()=>request('check'));
+      if(!sameStep) deadline=Date.now()+300000;
+      schedule();
+    }
+
+  }else if(step===2){
+    show('Connect your TV','On your TV, open Jellyfin and enter the server address if prompted. Choose Quick Connect, then type the six characters shown on your TV here.');
+    const server=document.createElement('div');
+    server.className='server';
+    const title=document.createElement('strong');
+    title.textContent='Server address';
+    const address=document.createElement('span');
+    address.textContent=s.jellyfin;
+    server.append(title,address);
+    const label=document.createElement('label');
+    label.htmlFor='code';
+    label.textContent='Code from your TV';
+    const code=document.createElement('input');
+    code.id='code';
+    code.placeholder='TV code';
+    code.maxLength=12;
+    code.autocomplete='off';
+    code.autocapitalize='characters';
+    code.setAttribute('autocorrect','off');
+    code.spellcheck=false;
+    code.enterKeyHint='go';
+    code.setAttribute('aria-describedby','notice');
+    controls.append(server,label,code);
+    const review=action('Review in Jellyfin ↗',()=>{
+      const value=code.value.replace(/\s/g,'');
+      if(!/^[0-9A-Za-z]{6}$/.test(value)){
+        code.setAttribute('aria-invalid','true');
+        notice.classList.add('error');
+        notice.textContent='Enter the six characters shown on your TV.';
+        code.focus();
+        return;
+      }
+      if(busy){notice.textContent='Please try again in a moment.';return;}
+      if(s.tvEnabled && !reviewing) request('tv-start');
+      window.open(s.jellyfin+'/web/#/quickconnect?code='+encodeURIComponent(value),'_blank','noopener,noreferrer');
+      code.value='';
+      notice.textContent='Approve the request in Jellyfin, then return here and choose Next when your TV shows your library.';
+    },true);
+    const help=document.createElement('details');
+    const summary=document.createElement('summary');
+    summary.textContent='Can’t open Quick Connect?';
+    const hint=document.createElement('p');
+    hint.textContent='On a device where you’re signed in to Jellyfin, go to Settings → Quick Connect. Enter the code on your TV and approve only your own device. If Quick Connect is missing, ask your host for help.';
+    help.append(summary,hint);
+    controls.append(help);
+    code.oninput=()=>{
+      if(code.hasAttribute('aria-invalid')){
+        code.removeAttribute('aria-invalid');
+        notice.classList.remove('error');
+        notice.textContent='';
+      }
+    };
+    code.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing) review.click();};
+    if(s.tvState && !reviewing){
+      notice.textContent=s.tvState==='approved'
+        ? 'Approved in Jellyfin. Waiting for activity from '+s.tvLabel+'. You can also choose Next.'
+        : 'Waiting for Quick Connect approval. Approve only your own TV in Jellyfin, then return here.';
+      schedule();
+    }
+    if(!reviewing && !s.guide && !s.televisions?.length) skip();
+  }else if(step===3){
+    const bridge=s.seerrBridge && !reviewing;
+    const manual='Use Seerr to request movies and shows. Open Seerr and choose Jellyfin Quick Connect. Enter the code from Seerr in Jellyfin under Settings → Quick Connect. Once you’re signed in, return here and choose Finish.';
+    show('Sign in to Seerr',bridge
+      ? 'Seerr lets you request movies and shows. Choose Connect Seerr to check your account. If prompted, approve Quick Connect in Jellyfin, then return to the Seerr tab.'
+      : manual);
+    if(bridge) action('Connect Seerr ↗',connectSeerr,true);
+    const open=action('Open Seerr ↗',s.seerr,!bridge);
+    const qc=action('Jellyfin Quick Connect ↗',s.jellyfin+'/web/#/quickconnect');
+    if(bridge){
+      const fallback=document.createElement('details');
+      const summary=document.createElement('summary');
+      summary.textContent='Sign in manually';
+      const hint=document.createElement('p');
+      hint.textContent=manual;
+      fallback.append(summary,hint,open,qc);
+      controls.append(fallback);
+    }
+    if(s.televisions?.length){
+      notice.textContent='Activity detected on '+s.televisions.join(', ')+'.';
+      if(s.tvEnabled && !reviewing) action('Connect another TV',()=>request('tv-more'));
+    }
+    if(!reviewing && !s.guide) skip();
+  }else{
+    const skipped=['Passkey','Jellyfin','TV','Seerr'].filter((_,i)=>s.evidence[i]==='skipped');
+    const recap=skipped.length?'You skipped '+skipped.join(', ')+'. ':'';
+    show('Enjoy the show',recap+'Open Jellyfin to watch or Seerr to request a title. Choose Back to revisit any step.');
+    if(s.televisions?.length) el('#body').textContent+='\n\nTV activity detected on '+s.televisions.join(', ');
+    action('Watch on Jellyfin ↗',s.jellyfin,true);
+    action('Request on Seerr ↗',s.seerr);
+    action('Manage passkeys ↗',s.pocket);
+  }
+  navigation(step);
+  if(!sameStep){
+    el('h1').focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+function schedule(){
+  if(!state.tvState && Date.now()>=deadline){
+    notice.textContent='Automatic checks paused. Choose Next to continue, or check again manually.';
+    return;
+  }
+  if(!document.hidden){
+    timer=setTimeout(()=>request(state.tvState?'tv-check':'check'),3000);
+  }
+}
+async function request(op){
+  if(busy)return;
+  checking=op==='check'||op==='tv-check';
+  busy=true;clearTimeout(timer);
+  try{
+    const url=op==='redeem'?'redeem':op?'advance':'status';
+    const response=await api(url,!op?null:op==='redeem'?{token:invitation,allowGuide:true}:{step:state.step,action:op});
+    if(!response)return;
+    if(op==='redeem' && response.status===400){
+      unavailable();
+      return;
+    }
+    if(op==='redeem' && response.status===429){
+      notice.textContent='Too many attempts. Wait a minute, then choose Continue setup.';
+      return;
+    }
+    if(checking && response.status===502 && response.headers.get("X-Admitarr-Check")==="unavailable"){
+      notice.textContent='We couldn’t check your passkey. Choose Next after you’ve saved it.';
+      return;
+    }
+    if(op!=='redeem' && (response.status===429 || response.status>=500)){
+      const after=response.headers.get('Retry-After');
+      const delay=/^\d+$/.test(after)?Number(after)*1000:Date.parse(after)-Date.now()||0;
+      recover(Math.min(delay,2147483647));return;
+    }
+    el('#retry')?.remove();
+    recovering=false;
+    if(op==='redeem' && response.ok){
+      invitation=undefined;
+      if(response.status===200){
+        const {code,origin,guide,pocket,jellyfin,seerr}=await response.json();
+        if(guide){
+          draw({guide,pocket,jellyfin,seerr,step:0,evidence:[]});
+          return;
+        }
+        enrollment=origin+'/lc/'+encodeURIComponent(code);
+      }
+      controls.replaceChildren();
+      setTimeout(()=>request(),0);return;
+    }
+    if(response.status===424){
+      if(state.step===2){
+        state.tvState='';
+        notice.textContent='We couldn’t check your TV. Choose Next if your library is open, or try a new code.';
+        return;
+      }
+      state.observe=false;
+      notice.textContent='We couldn’t check your sign-in. Choose Next when you see your library.';
+      return;
+    }
+    if(response.status===202){
+      failures=0;
+      if(op==='tv-check'){schedule();return;}
+      notice.textContent=state.step===1?'Waiting for Jellyfin. You can also choose Next.':'Waiting for a passkey. You can also choose Next.';
+      schedule();return;
+    }
+
+    if(op && op!=='redeem' && (response.status===409||response.status===204)){setTimeout(()=>request(),0);return;}
+    if(!response.ok)throw Error();
+    if(op) failures=0;
+    draw(await response.json());
+  }catch{
+    if(op==='redeem' && invitation){
+      notice.textContent='We couldn’t confirm whether setup started. Try Resume setup first. If that fails, reopen your invitation.';
+      if(!el('#resume')) action('Resume setup',()=>request()).id='resume';
+    }else recover(0);
+  }finally{
+    checking=busy=false;
+    const pending=queued;
+    queued=undefined;
+    if(pending && state && pending.step===viewed) navigate(pending.delta);
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)clearTimeout(timer);
+  else if(recovering) resumeRecovery();
+  else if(viewed!==state?.step || state?.guide) return;
+  else if(state?.tvState) request('tv-check');
+  else if((state?.step===0&&state.check)||state?.observe) request('check');
+});
+window.addEventListener('online',()=>{if(recovering) resumeRecovery();});
+// On a history restore, check that this tab still owns its setup session.
+window.addEventListener('pageshow', event=>{
+  if(event.persisted && state && !state.guide) request();
+});
+async function openInvitation(){
+  // An already-accepted URL can resume only its own authenticated session.
+  // Never send the fragment on a status check or redeem on page load.
+  if(inviteID==='invalid'||!invitation.includes('.')){
+    invitation=undefined;
+    show('Check your invitation link','Open the complete link your host sent you, including everything after the # sign.');
+    return;
+  }
+  if(inviteID){
+    controls.replaceChildren();
+    notice.textContent='Checking for your setup…';
+    try{
+      const response=await api('status',null,true);
+      if(response.ok){
+        const current=await response.json();
+        if(current.inviteID===inviteID){
+          invitation=undefined;
+          draw(current);
+          return;
+        }
+      }
+    }catch{
+      // Keep the original link usable if the optional check is unavailable.
+    }
+    notice.textContent='';
+  }
+  action('Continue setup',()=>request('redeem'),true);
+  const hint=document.createElement('p');
+  hint.className='hint';
+  hint.textContent='Use the same browser to save your place. If you started on another device, you can still follow the guide here without saving progress.';
+  controls.append(hint);
+}
+// Keep the popup handle and challenge in memory only. The helper never posts
+// Seerr cookies, Quick Connect secrets or the complete /auth/me response.
+let seerrWindow, seerrNonce, seerrTimer;
+function resetSeerr(cancel=true){
+  if(cancel && seerrWindow && seerrNonce){
+    seerrWindow.postMessage({type:'seerr-cancel',nonce:seerrNonce},state.seerr);
+  }
+  clearTimeout(seerrTimer);
+  seerrWindow = seerrNonce = undefined;
+}
+function connectSeerr(){
+  if(busy) return;
+  resetSeerr();
+  seerrWindow=window.open(state.seerr+'/onboard/','_blank');
+  if(!seerrWindow){
+    notice.textContent='Your browser blocked the new tab. Allow pop-ups for this site or choose Sign in manually.';
+    return;
+  }
+  notice.textContent='Continue in the Seerr tab. Keep this page open.';
+  seerrTimer=setTimeout(()=>{
+    resetSeerr();
+    notice.textContent='Seerr didn’t respond. Choose Sign in manually to continue.';
+  },15000);
+}
+window.addEventListener('message',async event=>{
+  if(!state?.seerrBridge || !seerrWindow || event.source!==seerrWindow || event.origin!==state.seerr || busy) return;
+  const data=event.data;
+  const popup=seerrWindow;
+  if(data?.type==='seerr-ready' && !seerrNonce){
+    busy=true;
+    try{
+      const response=await api('seerr',{action:'start'});
+      if(!response)return;
+      if(!response.ok) throw Error();
+      const {nonce}=await response.json();
+      if(popup!==seerrWindow) return;
+      clearTimeout(seerrTimer);
+      seerrNonce=nonce;
+      popup.postMessage({type:'seerr-start',nonce},state.seerr);
+    }catch{
+      resetSeerr();
+      notice.textContent='Couldn’t connect to Seerr. Try again or choose Sign in manually.';
+    }finally{busy=false;}
+    return;
+  }
+  if(data?.type!=='seerr-result'||!seerrNonce||data.nonce!==seerrNonce) return;
+  const nonce=seerrNonce;
+  resetSeerr(false);
+  busy=true;
+  try{
+    const response=await api('seerr',{action:'finish',report:{nonce,jellyfinID:data.jellyfinID,seerrID:data.seerrID}});
+    if(!response)return;
+    popup.postMessage({type:'seerr-ack',nonce,status:response.status},state.seerr);
+    if(response.status===204) setTimeout(()=>request(),0);
+    else if(response.status===422) notice.textContent='Different Seerr account detected. Switch accounts in Seerr and try again.';
+    else throw Error();
+  }catch{
+    notice.textContent='We couldn’t confirm your Seerr account. Try again or choose Finish.';
+  }finally{busy=false;}
+});
+
+if(invitation) openInvitation();
+else request();

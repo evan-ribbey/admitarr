@@ -1,0 +1,162 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admitarr-release
+  cancel-in-progress: false
+
+env:
+  ADMITARR_CHANNEL: ${{ github.event.repository.private && 'private' || 'public' }}
+  PUBLIC_VERSION: ${{ vars.ADMITARR_PUBLIC_VERSION }}
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'evan-ribbey/admitarr' &&
+      ((github.event.repository.private && github.ref == 'refs/heads/main') ||
+       (!github.event.repository.private && github.ref_type == 'tag' &&
+        github.ref_protected && github.ref_name == vars.ADMITARR_PUBLIC_VERSION))
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Build and scan scratch images and standalone relays
+        run: bash scripts/release.sh build
+      - name: Publish verified images
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/release.sh publish
+      - run: bash scripts/release.sh package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  native:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pull the candidate by index digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          image="ghcr.io/evan-ribbey/admitarr-server@$DIGEST"
+          docker pull "$image"
+          docker tag "$image" admitarr:candidate
+      - name: Check native startup, scratch layer, permissions and revision
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$(uname -m)/$ARCH" in x86_64/amd64|aarch64/arm64) ;; *) exit 1 ;; esac
+          [[ $(docker run --rm --read-only --network none --cap-drop ALL admitarr:candidate version) == \
+             "admitarr $(cat VERSION) revision=$GITHUB_SHA linux/$ARCH" ]]
+          bash tests/container.sh admitarr:candidate
+
+  attest:
+    if: "!github.event.repository.private"
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: dist/*
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ghcr.io/evan-ribbey/admitarr-server
+          subject-digest: ${{ needs.publish.outputs.digest }}
+
+  release:
+    needs: [publish, native, attest]
+    if: >-
+      !cancelled() && needs.publish.result == 'success' && needs.native.result == 'success' &&
+      (github.event.repository.private || needs.attest.result == 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ github.sha }}
+          path: dist
+      - name: Create release and verify all downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INDEX_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: bash scripts/github-release.sh
+
+  promote:
+    needs: [publish, release]
+    if: >-
+      !cancelled() && !github.event.repository.private &&
+      needs.publish.result == 'success' && needs.release.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Move stable aliases to the verified index
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INDEX_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: bash scripts/release.sh promote

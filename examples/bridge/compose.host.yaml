@@ -1,0 +1,9 @@
+# Host-native cloudflared or another host proxy. No shared proxy network required.
+services:
+  admitarr:
+    ports:
+      - "127.0.0.1:8484:8484"
+networks:
+  proxy:
+    external: false
+    name: "${COMPOSE_PROJECT_NAME}_edge"

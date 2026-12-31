@@ -1,0 +1,100 @@
+name: Verify
+on: [push, pull_request, workflow_call]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: gofmt -d license.go cmd internal && test -z "$(gofmt -l license.go cmd internal)"
+      - run: bash tests/release.sh
+      - run: bash tests/restore.sh
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: node --check internal/theme/theme.js
+      - run: node --check internal/admin/assets/console.js
+      - run: node --check internal/web/assets/app.js
+      - run: node --check internal/web/bridge/connect.js
+      - run: CGO_ENABLED=0 GOARCH=arm64 go build -o /tmp/admitarr-arm64 ./cmd/admitarr
+      - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/admitarr-relay.exe ./cmd/admitarr-relay
+      - run: docker build -t admitarr:test .
+      - run: bash tests/container.sh
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Run disposable browser pilot with simulated services
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/admitarr" ./cmd/admitarr
+          python3 -m venv "$RUNNER_TEMP/pilot"
+          "$RUNNER_TEMP/pilot/bin/python" -m pip install playwright==1.58.0
+          "$RUNNER_TEMP/pilot/bin/python" -m playwright install --with-deps --only-shell chromium
+          "$RUNNER_TEMP/pilot/bin/python" tests/pilot.py "$RUNNER_TEMP/admitarr"
+          "$RUNNER_TEMP/pilot/bin/python" tests/admin.py "$RUNNER_TEMP/admitarr"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: console-layout
+          path: |
+            ${{ runner.temp }}/console-*.png
+            ${{ runner.temp }}/guest-*.png
+          retention-days: 1
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: python3 tests/repository.py
+      - name: Scan fetched history for secrets
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          report="$RUNNER_TEMP/gitleaks.json"
+          if ! gitleaks git --redact=100 --log-opts="--all" --report-path="$report" .; then
+            # Do not echo the matching line or upload the report.
+            jq -c '.[] | {RuleID,File,StartLine,Commit,Fingerprint}' "$report"
+            exit 1
+          fi
+      - name: Check reachable Go vulnerabilities
+        if: success() || failure()
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck ./...
+          GOOS=windows GOARCH=amd64 govulncheck ./cmd/admitarr-relay
+
+  initial-tag:
+    if: >-
+      github.event_name == 'push' && github.repository_id == '1519727456' &&
+      github.actor == 'evan-ribbey' && github.ref == 'refs/heads/main' &&
+      github.event.before == '35f39c360f15416d46dfa0f66d160bffd60fd20c' && vars.ADMITARR_PUBLIC_VERSION == 'v0.1.0'
+    needs: [test, browser, security]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the verified launch commit for manual release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.0 -f sha="$GITHUB_SHA"

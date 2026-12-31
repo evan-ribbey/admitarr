@@ -1,0 +1,146 @@
+"""Use a scratch directory and the real loopback console, with no upstream writes."""
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import urlopen
+
+from playwright.sync_api import sync_playwright, expect
+
+
+def check(browser, width):
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error))
+    page.emulate_media(color_scheme="dark" if width < 600 else "light")
+    page.goto(origin)
+    page.fill("#key", key)
+    page.click("#login button")
+    page.click("#create")
+    assert page.locator("#mode option").nth(1).evaluate("(option) => option.disabled")
+    page.fill("[name=Name]", "<b>Test</b>")
+    page.click("#issue")
+    expect(page.locator("#result")).to_be_visible()
+    assert page.input_value("#link").startswith(env["ADMITARR_URL"] + "/#")
+    page.click("#close")
+    expect(page.locator(".row strong")).to_have_text("<b>Test</b>")
+    assert not page.input_value("#link")
+    assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+    if os.environ.get("RUNNER_TEMP"):
+        page.screenshot(path=str(Path(os.environ["RUNNER_TEMP"]) / f"console-{width}.png"))
+    page.click(".row")
+    page.click("#revoke")
+    page.click("#cancel")
+    page.click(".row")
+    page.click("#revoke")
+    page.click("#apply")
+    expect(page.locator(".row")).to_have_count(0)
+    page.click("#lock")
+    expect(page.locator("#login")).to_be_visible()
+    assert not page.input_value("#key")
+    assert not errors
+    page.close()
+
+
+def check_pagination(browser):
+    # Simulate a large list without doing thousands of snapshot writes.
+    page = browser.new_page(viewport={"width": 360, "height": 800})
+    requests = []
+    traffic = []
+    page.on("request", lambda r: traffic.append(r.url))
+
+    def listing(route):
+        requests.append(route.request.url)
+        rows = [dict(ID=str(i), Name=f"Guest {i}", Status="Started" if i else "Unused",
+                     Step=0, Expires="2031-01-01T12:00:00Z") for i in range(1001)]
+        route.fulfill(json=dict(rows=rows, provision=False, welcome="https://example.org", version="test"))
+
+    page.route(origin + "/list", listing)
+    page.goto(origin)
+    page.fill("#key", "fixture")
+    page.click("#login button")
+    expect(page.locator(".row")).to_have_count(25)
+    traffic.clear()
+    page.click("#next")
+    expect(page.locator("#range")).to_have_text("26–50 of 1001")
+    page.click("#prev")
+    expect(page.locator(".row strong").first).to_have_text("Guest 0")
+    page.fill("#search", "Guest 1000")
+    expect(page.locator(".row")).to_have_count(1)
+    expect(page.locator("#pages")).to_be_hidden()
+    page.fill("#search", "")
+    page.click('[data-status="Unused"]')
+    expect(page.locator(".row")).to_have_count(1)
+    assert len(requests) == 1 and not traffic
+    page.close()
+
+
+def check_oidc(browser):
+    page = browser.new_page()
+    session = {"oidc": True, "expires": 0}
+    page.route(origin + "/auth", lambda r: r.fulfill(json=session))
+    page.goto(origin + "/#denied")
+    expect(page.locator("#autherror")).to_contain_text("Access denied")
+    expect(page.locator("#login")).to_be_hidden()
+    expect(page.locator("#signin")).to_be_visible()
+    session["expires"] = int(time.time()) + 300
+    page.route(origin + "/list", lambda r: r.fulfill(json=dict(
+        rows=[], provision=False, welcome="https://example.org", version="test")))
+    page.route(origin + "/oidc/logout", lambda r: r.fulfill(json=True))
+    page.reload()
+    expect(page.locator("#dashboard")).to_be_visible()
+    # A locked dashboard must discard a link returned by an in-flight request.
+    pending = []
+    page.route(origin + "/invite", lambda r: pending.append(r))
+    page.fill("#search", "Private search")
+    page.click("#create")
+    page.fill("[name=Name]", "Private guest")
+    with page.expect_request(origin + "/invite"):
+        page.click("#issue")
+    page.wait_for_function("() => working")
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
+    expect(page.locator("#autherror")).to_contain_text("Console locked")
+    pending[0].fulfill(json={"link": "https://example.org/#late-reply"})
+    page.wait_for_function("() => !working")
+    expect(page.locator("#dashboard")).to_be_hidden()
+    expect(page.locator("#modal")).to_be_hidden()
+    for selector in ("#search", "#link", "[name=Name]"):
+        expect(page.locator(selector)).to_have_value("")
+    expect(page.locator("#signin")).to_be_enabled()
+    page.close()
+
+
+origin = "http://127.0.0.1:8487"
+with tempfile.TemporaryDirectory() as root, sync_playwright() as pw:
+    key = secrets.token_hex(32)
+    path = Path(root) / "key"
+    path.write_text(key)
+    env = dict(ADMITARR_DATA=root, ADMITARR_URL="https://welcome.example.org",
+               ADMITARR_ADMIN_KEY_FILE=str(path), ADMITARR_LOOPBACK_ONLY="true")
+    server = subprocess.Popen([sys.argv[1], "admin"], env=env)
+    try:
+        for _ in range(50):
+            if server.poll() is not None:
+                raise RuntimeError("Admin failed to start")
+            try:
+                with urlopen(origin, timeout=2):
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            raise RuntimeError("Admin unavailable")
+        subprocess.run([sys.argv[1], "admin-healthcheck"], env=env, check=True)
+        wrong = dict(env, ADMITARR_ADMIN_BASE_PATH="/wrong")
+        assert subprocess.call([sys.argv[1], "admin-healthcheck"], env=wrong) != 0
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN"))
+        for width in (360, 1200):
+            check(browser, width)
+        check_pagination(browser)
+        check_oidc(browser)
+        browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=12)

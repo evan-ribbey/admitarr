@@ -1,0 +1,68 @@
+{{define "poster"}}
+<header>
+  <svg class="landscape" aria-hidden="true" viewBox="0 0 480 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1">
+        <stop stop-color="#18163e"/><stop offset=".32" stop-color="#544690"/>
+        <stop offset=".51" stop-color="#d57298"/><stop offset=".63" stop-color="#ffb678"/>
+      </linearGradient>
+      <linearGradient id="lake" x2="0" y2="1">
+        <stop stop-color="#e68392"/><stop offset=".5" stop-color="#83579b"/><stop offset="1" stop-color="#30254f"/>
+      </linearGradient>
+      <linearGradient id="sun" x2="0" y2="1">
+        <stop stop-color="#fff6c0"/><stop offset="1" stop-color="#ffae70"/>
+      </linearGradient>
+      <path id="fir" d="M0 0L-4 18 -2 17 -8 32 -4 30 -11 45 -6 42 -14 58 -8 56 -17 72 -2 69 -2 82 2 82 2 69 17 72 8 55 14 58 6 43 11 45 4 30 8 32 2 17 4 18Z"/>
+      <g id="grove">
+        <use href="#fir" transform="translate(0 8) scale(.75)"/><use href="#fir" transform="translate(14 19) scale(.62)"/>
+        <use href="#fir" transform="translate(29 -7)"/><use href="#fir" transform="translate(42 21) scale(.6)"/>
+        <use href="#fir" transform="translate(56 2) scale(.88)"/><use href="#fir" transform="translate(75 19) scale(.63)"/>
+      </g>
+      <pattern id="stars" width="151" height="127" patternUnits="userSpaceOnUse">
+        <path d="M13 20h1m51 25h1m39 52h1m-74 4h1m102 -79h1" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M41 16h1m12 54h1m65 -4h1m-33 47h1M8 88h1m81 -59h1m53 82h1" stroke="#ffebcd"/>
+      </pattern>
+    </defs>
+    <path fill="url(#sky)" d="M0 0h480v720H0z"/>
+    <path fill="url(#stars)" opacity=".6" d="M0 0h480v330H0z"/>
+    <path fill="#ffe4b3" d="M345 145l2 9 8 2-8 2-2 8-2-8-8-2 8-2zM104 230l2 7 7 1-7 2-2 7-2-7-7-2 7-1z"/>
+    <path d="M214 224l99-55-97 58z" fill="#ffdcbb" opacity=".8"/>
+    <circle cx="264" cy="364" r="104" fill="#ffc982" opacity=".12"/>
+    <circle cx="264" cy="364" r="88" fill="url(#sun)"/>
+    <path fill="#ffdbaf" opacity=".55" d="M0 347l113-5 110 5zM294 317l127-4 59 4zM76 369h205l-64-3zM277 357l179-5 24 5z"/>
+    <path fill="#a25a89" d="M0 379l74-31 29 14 27-4 68 49 15-12 18 3 20-14 26 8 63-58 29 19 36-27 75 32v131H0z"/>
+    <path fill="#724984" d="M0 310l59 35 28 37 46 12 48 32 47-5 57 19 31-39 37-10 69-58 58 2v146H0z"/>
+    <path fill="#44366f" d="M0 357l70 63 57-3 50 30 93 20 67-39 55-20 88-97v177H0z"/>
+    <path fill="url(#lake)" d="M0 465h480v255H0z"/>
+    <path fill="#ffc593" d="M203 469h122l-60 3 31 3-81 1 72 4-46 2 20 4-63 3 88 2-32 4 57 4-121 3 83 5-39 5 70 4-88 5 68 5-32 3 47 5-103 6 66 3-31 6 54 2-68 8 26-6-68-2 29-7-46-6 51-8-31-4 49-5-58-5 42-6-67-3 41-8-42-4 104-11-57-4 35-6-37-1z" opacity=".8"/>
+    <g fill="#302655">
+      <path d="M0 409l58 16 44 35 102 10L0 479zM480 390l-87 57-95 26 182 11z"/>
+      <use href="#grove" transform="translate(3 387) scale(.55)"/><use href="#grove" transform="translate(53 409) scale(.48)"/>
+      <use href="#grove" transform="translate(96 441) scale(.3)"/><use href="#grove" transform="translate(424 380) scale(.72)"/>
+      <use href="#grove" transform="translate(381 422) scale(.42)"/><use href="#grove" transform="translate(353 439) scale(.3)"/>
+    </g>
+    <g fill="#201b41">
+      <use href="#grove" transform="translate(3 425) scale(1.3)"/><use href="#grove" transform="translate(84 497) scale(.75)"/>
+      <use href="#grove" transform="translate(355 452) scale(1.1)"/><use href="#fir" transform="translate(469 345) scale(2.5)"/>
+      <path d="M0 473l89 57 92 30-111 20L0 596zM480 497l-105 16-66 33 171 14z"/>
+    </g>
+    <g fill="#12132f">
+      <use href="#fir" transform="translate(6 315) scale(3.8)"/><use href="#fir" transform="translate(57 432) scale(2.1)"/>
+      <use href="#grove" transform="translate(66 530) scale(1.4)"/><use href="#grove" transform="translate(316 509) scale(1.5)"/>
+      <use href="#fir" transform="translate(433 397) scale(2.9)"/>
+      <path d="M0 523l101 63 76 4 39 22 87-20 120-52 57-29v209H0z"/>
+    </g>
+  </svg>
+  <div class="mast">
+  <div class="brand"><svg viewBox="0 0 42 36" aria-hidden="true"><path fill="#ffc782" d="M5 3h32q4 0 4 4v6a5 5 0 0 0 0 10v6q0 4-4 4H5q-4 0-4-4v-6a5 5 0 0 0 0-10V7q0-4 4-4"/><path d="M16 10v16l13-8z" fill="#211b44"/></svg>Admitarr</div>
+  <label class="theme" title="Color theme">
+    <select id="theme" aria-label="Color theme" autocomplete="off">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  </div>
+  <div id="footer">Private screening</div>
+</header>
+{{end}}

@@ -1,0 +1,8 @@
+*
+!cmd/
+!internal/
+!go.mod
+cmd/admitarr/trust/roots.pem
+
+!LICENSE
+!license.go

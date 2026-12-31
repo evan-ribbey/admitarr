@@ -1,0 +1,10 @@
+# Requires admitarr-admin in the base or compatibility overlay. Keeps a write key mounted
+# while the admin service runs. Never mount it on the guest service.
+services:
+  admitarr-admin:
+    volumes:
+      - ./secrets/operator:/run/secrets/operator:ro
+    environment:
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_POCKET_GROUP_ID: ${ADMITARR_POCKET_GROUP_ID:?Set a non-admin group UUID}
+      ADMITARR_OPERATOR_KEY_FILE: /run/secrets/operator

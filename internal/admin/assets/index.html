@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invitations · Admitarr</title>
+<link rel="stylesheet" href="./console.css">
+<script defer blocking="render" src="./console.js"></script>
+</head>
+<body>
+<header><div class="wrap line">
+  <strong class="brand"><svg width="36" viewBox="0 0 42 36" aria-hidden="true"><path fill="#ffc782" d="M5 3h32q4 0 4 4v6a5 5 0 0 0 0 10v6q0 4-4 4H5q-4 0-4-4v-6a5 5 0 0 0 0-10V7q0-4 4-4"/><path d="M16 10v16l13-8z" fill="#211b44"/></svg>Admitarr</strong>
+  <span class="tag">Admin</span>
+  <label class="theme" title="Color theme">
+    <select id="theme" aria-label="Color theme" autocomplete="off">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  <button id="lock" hidden>Lock</button>
+</div></header>
+<main class="wrap">
+  <noscript>Turn on JavaScript and reload this page to manage invitations.</noscript>
+  <form hidden id="login" class="card" autocomplete="off">
+    <h1>Manage invitations</h1>
+    <p>Enter your server’s admin key. This tab locks after 15 minutes of inactivity.</p>
+    <label>Admin key<input type="password" id="key" required autocomplete="off" spellcheck="false"></label>
+    <button class="primary">Unlock console</button>
+    <p id="error" role="alert"></p>
+  </form>
+  <section id="sso" class="card" hidden>
+    <h1>Manage invitations</h1>
+    <p>Sign in with a Pocket ID account in the Admitarr admin group.</p>
+    <button class="primary" id="signin">Sign in with Pocket ID</button>
+    <p id="autherror" role="alert"></p>
+  </section>
+  <p id="loading" role="status">Checking access…</p>
+  <section id="dashboard" hidden>
+    <div class="line title"><div><h1>Invitations</h1><small id="server"></small></div>
+    <button class="primary" id="create">＋ New invitation</button></div>
+    <div id="filters" role="group" aria-label="Filter by status"></div>
+    <div class="card">
+      <div class="line tools">
+        <input id="search" type="search" placeholder="Search by name or invitation ID" aria-label="Search invitations">
+        <button id="refresh">Refresh</button>
+        <button id="prune" disabled>Clear expired</button>
+      </div>
+      <div id="rows"></div>
+      <nav class="line foot" id="pages" aria-label="Invitation pages" hidden>
+        <button id="prev">Previous</button><span id="range" aria-live="polite"></span><button id="next">Next</button>
+      </nav>
+    </div>
+    <div class="line foot"><span id="stamp"></span><span id="version"></span></div>
+    <p id="notice" role="status"></p>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="heading">
+  <div class="line"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div>
+  <form id="new" autocomplete="off">
+    <label>Pocket ID account<select id="mode"><option value="invite">Existing account</option><option value="provision">Create a new account</option></select></label>
+    <fieldset id="existing">
+      <p>This link lasts 72 hours. If Jellyfin requires a group, add the guest to it in Pocket ID before sending the link.</p>
+      <label>Guest name<input required name="Name" maxlength="80" placeholder="Display name"></label>
+      <details><summary>Automatic checks (optional)</summary>
+        <label>Pocket ID user UUID<input name="PocketID" spellcheck="false"></label>
+        <label>Jellyfin user ID<input name="JellyfinID" spellcheck="false"></label>
+        <p>Enter IDs only if you’ve verified them. Leave these fields blank to let the guest follow the steps manually.</p>
+      </details>
+    </fieldset>
+    <fieldset id="fresh" disabled hidden>
+      <p>Admitarr will create a standard Pocket ID account, add it to the guest group and generate a one-time sign-in link. Share the invitation yourself, even if you enter an email address.</p>
+      <label>Username<input required name="Username" maxlength="50" autocapitalize="none"></label>
+      <div class="line"><label>First name<input name="First" maxlength="50"></label><label>Last name<input name="Last" maxlength="50"></label></div>
+      <label>Email (optional)<input name="Email" type="email" maxlength="254"></label>
+      <label>Link lifetime in minutes (1,440 is one day)<input name="Minutes" type="number" min="1" max="4320" required value="1440"></label>
+    </fieldset>
+    <p id="disabled">To create new accounts, configure the Pocket ID operator key and guest group on the admin service.</p>
+    <button class="primary" id="issue">Create invitation</button>
+  </form>
+  <div id="result" hidden>
+    <p>Copy the link now and send it privately. You can’t retrieve it after you close this window.</p>
+    <label>Guest link<input readonly id="link" spellcheck="false"></label>
+    <button class="primary" id="copy">Copy link</button>
+  </div>
+  <div id="detail" hidden>
+    <p id="description"></p><ol id="steps"></ol>
+    <button id="revoke" class="danger">Revoke invitation</button>
+  </div>
+  <div id="confirm" hidden><p id="warning"></p><div class="line"><button id="cancel">Cancel</button><button class="danger" id="apply"></button></div></div>
+  <p role="alert" id="problem"></p>
+</dialog>
+</body></html>

@@ -1,0 +1,21 @@
+# Add this overlay only when invoking the one-shot operator.
+services:
+  operator:
+    build: .
+    profiles: [operator]
+    command: ["provision", "-help"]
+    logging:
+      driver: none
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./data:/data
+      - ./secrets/operator:/run/secrets/operator:ro
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_POCKET_GROUP_ID: ${ADMITARR_POCKET_GROUP_ID:?Set the Pocket ID group UUID}
+      ADMITARR_OPERATOR_KEY_FILE: /run/secrets/operator
+    networks: [proxy]

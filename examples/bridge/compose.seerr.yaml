@@ -1,0 +1,24 @@
+# Opt-in overlay. Expose only the three documented /onboard/ paths via Seerr's host.
+services:
+  admitarr:
+    environment:
+      ADMITARR_SEERR_BRIDGE: "true"
+  admitarr-seerr:
+    build: .
+    command: ["seerr-bridge"]
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.25
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_JELLYFIN: ${ADMITARR_JELLYFIN:?Set Jellyfin origin}
+      ADMITARR_SEERR: ${ADMITARR_SEERR:?Set Seerr origin}
+    healthcheck:
+      test: ["CMD", "/admitarr", "bridge-healthcheck"]
+      interval: 30s
+      timeout: 4s
+    networks: [proxy]

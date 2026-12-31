@@ -1,0 +1,37 @@
+# Compatibility overlay for older GHCR and bridge bases without admitarr-admin.
+# Do not add this to the current host base. It already includes the console.
+# Linux host only. Forward only the configured admin prefix or dedicated host.
+services:
+  admitarr-admin:
+    image: ghcr.io/evan-ribbey/admitarr-server@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+    command: ["admin"]
+    network_mode: host
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "/admitarr", "admin-healthcheck"]
+      interval: 30s
+      timeout: 4s
+    volumes:
+      - ./data:/data
+      - type: bind
+        source: ./secrets/admin${ADMITARR_ADMIN_OIDC_CLIENT_ID:+-oidc}
+        target: /run/secrets/admin${ADMITARR_ADMIN_OIDC_CLIENT_ID:+-oidc}
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
+      ADMITARR_ADMIN_KEY_FILE: /run/secrets/admin
+      ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
+      ADMITARR_ADMIN_OIDC_CLIENT_ID: ${ADMITARR_ADMIN_OIDC_CLIENT_ID:-}
+      ADMITARR_ADMIN_OIDC_GROUP: ${ADMITARR_ADMIN_OIDC_GROUP:-}
+      ADMITARR_ADMIN_OIDC_SECRET_FILE: "${ADMITARR_ADMIN_OIDC_CLIENT_ID:+/run/secrets/admin-oidc}"
+      ADMITARR_ADMIN_ORIGIN: ${ADMITARR_ADMIN_ORIGIN:-}
+      # For a shared hostname set the origin to ADMITARR_URL and preserve /admin at the proxy.
+      ADMITARR_ADMIN_BASE_PATH: ${ADMITARR_ADMIN_BASE_PATH:-}

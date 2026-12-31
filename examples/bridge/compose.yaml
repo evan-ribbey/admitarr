@@ -14,6 +14,7 @@ services:
     environment:
       ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
       ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-24h}
+      ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"
       ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
       ADMITARR_JELLYFIN: ${ADMITARR_JELLYFIN:?Set Jellyfin origin}
       ADMITARR_SEERR: ${ADMITARR_SEERR:?Set Seerr origin}

@@ -95,7 +95,7 @@ details p{font-size:15px}
 .navigation button:last-child{background:var(--tint);color:var(--tint-ink);border-color:var(--line)}
 .navigation button:last-child:hover{background:var(--tint-hover)}
 .brand{min-width:0;overflow-wrap:anywhere}
-.brand img{width:42px;height:42px;object-fit:contain}
+.brand img{max-width:96px;max-height:42px;object-fit:contain}
 img.landscape{object-fit:cover;filter:brightness(.57)}
 .brand span{text-shadow:0 1px 6px #12132f}
 #controls :is(button,a,summary){overflow-wrap:anywhere}

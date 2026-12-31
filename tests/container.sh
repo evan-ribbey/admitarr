@@ -15,6 +15,8 @@ image=${1:-admitarr:test}
         all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and
             (has("build") | not) and .environment.ADMITARR_URL == "https://welcome.example.com" and
             any(.volumes[]; .target == "/data" and .source == (env.PWD + "/data")))' >/dev/null
+    ADMITARR_BRAND_FROM_POCKET_ID=true docker compose config --format json | jq -e '
+        all(.services[]; .environment.ADMITARR_BRAND_FROM_POCKET_ID == "true")' >/dev/null
     # Exercise the actual optional binds without starting listeners or contacting upstreams.
     mkdir -p data/branding secrets
     touch secrets/admin

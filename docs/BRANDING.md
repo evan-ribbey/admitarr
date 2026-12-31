@@ -4,6 +4,26 @@
 
 **Available in v0.2.0-rc.1.** Follow the [RC1 upgrade guide](RELEASE.md#testing-rc1) to try these settings. The v0.1.0 image ignores them.
 
+## Reuse Pocket ID branding
+
+**Unreleased.** This option requires a build after RC1. It defaults to off. To enable it, add this line to `.env`.
+
+```dotenv
+ADMITARR_BRAND_FROM_POCKET_ID=true
+```
+
+If you already have a Compose file, add the following entry under `x-brand` so both services receive the setting, then recreate both containers with `docker compose up -d`.
+
+```yaml
+  ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"
+```
+
+Admitarr uses the Pocket ID app name for the wizard heading and sign-in instructions. The wizard tries the square logo first, then the dark and light versions of the wide logo. The background also serves as the link preview unless you supply a separate preview image.
+
+For each field, **dashboard overrides win**, followed by explicit environment values, Pocket ID and built-in defaults. Clear any dashboard and environment values you want to inherit. To keep your own heading, set `ADMITARR_BRAND_NAME="Family Cinema"`. If Jellyfin uses a different button label, set `ADMITARR_BRAND_PROVIDER` to match it.
+
+Admitarr reads public configuration and artwork from `ADMITARR_POCKET` over HTTPS at startup and hourly. It sends no API key or cookies and serves the images locally. The [image limits below](#use-environment-variables) apply, so SVG and WebP uploads are skipped. On a failed refresh, Admitarr logs the affected fields, keeps their last good values in memory and retries in five minutes. After a restart it uses local defaults until the first successful refresh. Removing artwork in Pocket ID resets that default on the next refresh.
+
 ## Use the dashboard
 
 1. Open **Guest experience** in the [dashboard](ADMIN.md).
@@ -45,7 +65,7 @@ ADMITARR_BRAND_LOGO=logo.png
 ADMITARR_BRAND_LIBRARY="Choose Movies or Shows to start watching."
 ```
 
-Use PNG or JPEG files up to 512 KiB each, at most 2400 pixels per side and 2.4 megapixels total. Admitarr re-encodes images to strip metadata. The same byte limit applies to the result. Resize an image if it fails validation. No external image URLs or Pocket ID API access are required.
+Use PNG or JPEG files up to 512 KiB each, at most 2400 pixels per side and 2.4 megapixels total. Admitarr re-encodes images to strip metadata. The same byte limit applies to the result. Resize an image if it fails validation. Local files work without Pocket ID branding sync.
 
 ## Check a Messages preview
 

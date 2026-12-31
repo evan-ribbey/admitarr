@@ -1,5 +1,5 @@
 // Package branding shares public guest copy and artwork between the two processes.
-// It never reads invitation state or fetches remote assets.
+// Optional Pocket ID sync uses only public endpoints and never reads invitation state.
 package branding
 
 import (
@@ -41,12 +41,13 @@ type Settings struct {
 
 type Manager struct {
 	path      string
+	local     Config
 	defaults  Config
+	effective Config
 	mu        sync.Mutex
 	info      os.FileInfo
 	stored    Config
 	current   Config
-	effective Config
 	revision  string
 }
 
@@ -144,19 +145,9 @@ func New(dir string, env func(string) string) (*Manager, error) {
 	if err := normalize(&d, Config{}); err != nil {
 		return nil, err
 	}
-	if d.Site == "" {
-		d.Site = "Admitarr"
-	}
-	if d.Provider == "" {
-		d.Provider = "Pocket ID"
-	}
-	if d.Title == "" {
-		d.Title = "You’re invited"
-	}
-	if d.Welcome == "" {
-		d.Welcome = "Let’s get you watching movies and shows on Jellyfin."
-	}
-	m := &Manager{path: filepath.Join(dir, "branding", "branding.json"), defaults: d, effective: d}
+	m := &Manager{path: filepath.Join(dir, "branding", "branding.json"), local: d}
+	m.defaults = builtins().with(d)
+	m.effective = m.defaults
 	_, err := m.Settings()
 	return m, err
 }
@@ -165,8 +156,8 @@ func (m *Manager) refresh() error {
 	info, err := os.Lstat(m.path)
 	if errors.Is(err, os.ErrNotExist) {
 		m.info = nil
-		m.effective = m.defaults
 		m.stored, m.current = Config{}, Config{}
+		m.effective = m.defaults
 		m.revision = ""
 		return nil
 	}
@@ -194,7 +185,17 @@ func (m *Manager) refresh() error {
 		return Invalid
 	}
 	m.stored, m.current = *saved, c
-	d := m.defaults
+	m.effective = m.defaults.with(c)
+	m.info, m.revision = info, fmt.Sprintf("%x", sha256.Sum256(b))
+	return nil
+}
+
+func builtins() Config {
+	return Config{Text: Text{Site: "Admitarr", Provider: "Pocket ID", Title: "You’re invited", Welcome: "Let’s get you watching movies and shows on Jellyfin."}}
+}
+
+// with overlays nonempty fields without changing either input.
+func (d Config) with(c Config) Config {
 	for dst, src := range map[*string]string{
 		&d.Site:     c.Site,
 		&d.Provider: c.Provider,
@@ -218,8 +219,7 @@ func (m *Manager) refresh() error {
 	if len(c.Preview) > 0 {
 		d.Preview = c.Preview
 	}
-	m.info, m.effective, m.revision = info, d, fmt.Sprintf("%x", sha256.Sum256(b))
-	return nil
+	return d
 }
 
 func (m *Manager) Guest() Config {

@@ -9,6 +9,7 @@ x-runtime: &runtime
 
 # Both processes share environment defaults and dashboard overrides in ./data.
 x-brand: &brand
+  ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"
   ADMITARR_BRAND_NAME: "${ADMITARR_BRAND_NAME:-}"
   ADMITARR_BRAND_PROVIDER: "${ADMITARR_BRAND_PROVIDER:-}"
   ADMITARR_BRAND_TITLE: "${ADMITARR_BRAND_TITLE:-}"

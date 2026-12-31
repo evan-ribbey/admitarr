@@ -91,6 +91,20 @@ class Pocket(Handler):
             self.reply(dict(token=LOGIN), 201)
 
     def do_GET(self):
+        if self.path.startswith("/api/application-"):
+            if any(self.headers.get(k) for k in ("X-API-Key", "Cookie", "Authorization")):
+                leaks.append("credential sent to public branding endpoint")
+            if self.path == "/api/application-configuration":
+                self.reply([dict(key="appName", value="Household Login")])
+            elif self.path in ("/api/application-assets/square-logo?default=false",
+                               "/api/application-assets/background?default=false"):
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.end_headers()
+                self.wfile.write((Path(__file__).resolve().parents[1] / "internal/web/assets/preview.jpg").read_bytes())
+            else:
+                self.send_error(404)
+            return
         if self.path == "/lc/" + LOGIN:
             self.reply({})
             return
@@ -208,7 +222,7 @@ def run(tmp, stack):
                 time.sleep(.1)
         raise RuntimeError("Health check timed out")
 
-    stop = start("serve", "healthcheck")
+    stop = start("serve", "healthcheck", ADMITARR_BRAND_FROM_POCKET_ID="true")
     start("seerr-bridge", "bridge-healthcheck")
     url = cli("provision", "-username", "guest", "-first", "Alex", ADMITARR_OPERATOR_KEY_FILE=fixture("operator"),
               ADMITARR_POCKET_GROUP_ID=GROUP)
@@ -220,7 +234,7 @@ def run(tmp, stack):
     console_key = secrets.token_hex(32)
     (tmp / "admin-key").write_text(console_key)
     welcome = env["ADMITARR_URL"]
-    stop_admin = start("admin", "admin-healthcheck", ADMITARR_ADMIN_ORIGIN=welcome,
+    stop_admin = start("admin", "admin-healthcheck", ADMITARR_BRAND_FROM_POCKET_ID="true", ADMITARR_ADMIN_ORIGIN=welcome,
                        ADMITARR_ADMIN_BASE_PATH="/admin", ADMITARR_ADMIN_KEY_FILE=str(tmp / "admin-key"))
     shared = browser.new_context(ignore_https_errors=True)
     panel = shared.new_page()
@@ -240,10 +254,16 @@ def run(tmp, stack):
     check_theme(panel, guest, welcome, env["ADMITARR_SEERR"])
     guest.goto(welcome)
     guest.get_by_text("Have an invitation?", exact=True).wait_for()
+    assert guest.locator(".brand span").inner_text() == "Household Login"
+    assert guest.locator("body").get_attribute("data-provider") == "Household Login"
+    for selector in [".brand img", "img.landscape"]:
+        assert guest.locator(selector).evaluate("img => img.naturalWidth > 0 && img.src.startsWith(location.origin + '/assets/')")
     guest.goto(welcome + "/#incomplete")
     guest.get_by_text("Check your invitation link", exact=True).wait_for()
     assert "#" not in guest.url
     panel.click("#customize")
+    panel.locator("#editor").wait_for(state="visible")
+    assert panel.locator("#branding [name=Provider]").get_attribute("placeholder") == "Household Login"
     panel.fill("#branding [name=Provider]", "Family Login")
     panel.fill("#branding [name=Title]", "Family cinema")
     panel.locator("#branding summary").filter(has_text="Logo").click()
@@ -275,8 +295,12 @@ def run(tmp, stack):
     panel.click("#revoke")
     panel.click("#apply")
     panel.locator(".row").filter(has_text="Shared host").wait_for(state="detached")
+    guest.reload()
+    assert guest.locator("body").get_attribute("data-provider") == "Household Login"
     shared.close()
     stop_admin()
+    stop()
+    stop = start("serve", "healthcheck")
     print("Shared HTTPS admin, guest invite and revoke passed")
     ctx = browser.new_context(ignore_https_errors=True, viewport={"width": 375, "height": 812},
                               is_mobile=True, has_touch=True, device_scale_factor=2)

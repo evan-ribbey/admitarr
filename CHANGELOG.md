@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Set `ADMITARR_BRAND_FROM_POCKET_ID=true` to reuse the Pocket ID instance name, logo and background. Explicit environment settings and dashboard overrides still take priority.
+
 ## v0.2.0-rc.1
 
 First public release candidate for guided onboarding. Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.1` to test it. The stable `latest` channel stays on v0.1.0.

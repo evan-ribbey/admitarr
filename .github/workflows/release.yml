@@ -15,7 +15,6 @@ concurrency:
 
 env:
   ADMITARR_CHANNEL: ${{ github.event.repository.private && 'private' || 'public' }}
-  LAUNCH_SHA: ${{ vars.ADMITARR_LAUNCH_SHA }}
   PUBLIC_VERSION: ${{ vars.ADMITARR_PUBLIC_VERSION }}
 
 jobs:
@@ -24,11 +23,7 @@ jobs:
       github.repository == 'evan-ribbey/admitarr' &&
       ((github.event.repository.private && github.ref == 'refs/heads/main') ||
        (!github.event.repository.private && github.ref_type == 'tag' &&
-        github.ref_protected && github.ref_name == vars.ADMITARR_PUBLIC_VERSION) ||
-       (!github.event.repository.private && github.repository_id == '1519727456' &&
-        github.actor == 'evan-ribbey' && github.event_name == 'workflow_dispatch' &&
-        github.ref == 'refs/heads/main' && vars.ADMITARR_PUBLIC_VERSION == 'v0.1.0' &&
-        github.sha == vars.ADMITARR_LAUNCH_SHA))
+        github.ref_protected && github.ref_name == vars.ADMITARR_PUBLIC_VERSION))
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -91,7 +86,7 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           unset GH_TOKEN
-          image="ghcr.io/evan-ribbey/admitarr-server@$DIGEST"
+          image="ghcr.io/evan-ribbey/admitarr@$DIGEST"
           docker pull "$image"
           docker tag "$image" admitarr:candidate
       - name: Check native startup, scratch layer, permissions and revision
@@ -121,7 +116,7 @@ jobs:
           subject-path: dist/*
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          subject-name: ghcr.io/evan-ribbey/admitarr-server
+          subject-name: ghcr.io/evan-ribbey/admitarr
           subject-digest: ${{ needs.publish.outputs.digest }}
 
   release:

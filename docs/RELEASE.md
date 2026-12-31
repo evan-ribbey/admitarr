@@ -8,6 +8,8 @@ For a pinned deployment, verify the release and copy the **multi-platform index 
 
 ## Verify release assets
 
+For v0.1.0, the original attested files record the launch name `admitarr-server`. The same image is available at `ghcr.io/evan-ribbey/admitarr` with the identical index digest. Use the current Compose examples and the canonical name below.
+
 Choose a completed build from [GitHub Releases](https://github.com/evan-ribbey/admitarr/releases). Check out the corresponding tag in a separate directory. Confirm the revision in the [Release workflow](https://github.com/evan-ribbey/admitarr/actions/workflows/release.yml) matches your checkout.
 
 On Linux, run these commands from that checkout with GitHub CLI, jq and sha256sum.
@@ -24,7 +26,7 @@ On Linux, run these commands from that checkout with GitHub CLI, jq and sha256su
   sha256sum -c SHA256SUMS
   jq -er --arg tag "$tag" --arg rev "$revision" '
     select(.version == $tag and .revision == $rev and
-           .image == "ghcr.io/evan-ribbey/admitarr-server" and
+           (.image == "ghcr.io/evan-ribbey/admitarr" or ($tag == "v0.1.0" and .image == "ghcr.io/evan-ribbey/admitarr-server")) and
            (.digest | test("^sha256:[0-9a-f]{64}$"))) |
     .digest | sub("^sha256:"; "")' image.json
 )
@@ -128,14 +130,12 @@ For an RC8 deployment, clone this repository into a separate directory. Preserve
 
 ## Publish
 
-The initial v0.1.0 release uses a maintainer-only manual run on main with both the exact commit (`ADMITARR_LAUNCH_SHA`) and version approved in repository variables. GitHub creates the tag at that commit after native checks and attestations. Clear both variables after launch.
-
 **Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact stable version. Push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
 
 | Tag | Purpose |
 | --- | --- |
 | `build-RUN-ATTEMPT-ARCH` | Per-architecture staging image |
-| `ghcr.io/evan-ribbey/admitarr-server:VERSION` | Versioned index |
-| `ghcr.io/evan-ribbey/admitarr-server:sha-COMMIT` | Index for the exact revision |
+| `ghcr.io/evan-ribbey/admitarr:VERSION` | Versioned index |
+| `ghcr.io/evan-ribbey/admitarr:sha-COMMIT` | Index for the exact revision |
 
 The public workflow moves the major.minor and `latest` tags only after native checks, attestations and release download verification succeed. If only promotion fails, retry that job against the same digest before clearing the version variable. Only authorize the newest stable version. Deploy by digest. Candidates never update floating tags. If only GitHub release creation fails, inspect the tag and any draft first. Rerun failed jobs while the verified artifact is retained (14 days). Never overwrite an existing version or rebuild a published tag. A corrected image needs a fresh version and revision.

@@ -3,7 +3,7 @@ set -euo pipefail
 
 version=$(cat VERSION)
 revision=${GITHUB_SHA:?Set the full checkout SHA}
-image=ghcr.io/evan-ribbey/admitarr-server
+image=ghcr.io/evan-ribbey/admitarr
 if ! [[ $version =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ &&
         $revision =~ ^[a-f0-9]{40}$ ]]; then
     echo "Expected vX.Y.Z or vX.Y.Z-rc.N and a full revision" >&2
@@ -20,13 +20,7 @@ policy() {
         private) [[ $GITHUB_REF == refs/heads/main && $version == *-rc.* ]] ;;
         public)
             [[ $version != *-rc.* && ${PUBLIC_VERSION:-} == "$version" ]]
-            if [[ $GITHUB_REF == refs/heads/main ]]; then
-                [[ $version == v0.1.0 && ${GITHUB_REPOSITORY_ID:-} == 1519727456 &&
-                   $GITHUB_ACTOR == evan-ribbey && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
-                   ${LAUNCH_SHA:-} == "$revision" ]]
-            else
-                [[ $GITHUB_REF == "refs/tags/$version" && ${GITHUB_REF_PROTECTED:-} == true ]]
-            fi ;;
+            [[ $GITHUB_REF == "refs/tags/$version" && ${GITHUB_REF_PROTECTED:-} == true ]] ;;
         *) return 1 ;;
     esac
 }
@@ -75,7 +69,7 @@ registry_login() {
     # Require positive confirmation of the existing package visibility.
     status=$(curl --silent --show-error -o "$tmp/package" -w '%{http_code}' \
         -H "Authorization: Bearer ${GH_TOKEN:?}" \
-        https://api.github.com/users/evan-ribbey/packages/container/admitarr-server)
+        https://api.github.com/users/evan-ribbey/packages/container/admitarr)
     [[ $status == 200 ]] || { echo "Cannot verify package visibility (HTTP $status)" >&2; exit 1; }
     jq -e --arg channel "$channel" '.visibility == $channel' "$tmp/package" >/dev/null
     printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

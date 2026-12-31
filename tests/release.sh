@@ -88,14 +88,6 @@ echo v0.1.0 >VERSION
 PUBLIC_VERSION= reject
 GITHUB_REF_PROTECTED=false reject
 GITHUB_REF=refs/heads/main reject
-(
-    export GITHUB_REF=refs/heads/main GITHUB_REPOSITORY_ID=1519727456 GITHUB_ACTOR=evan-ribbey
-    export GITHUB_EVENT_NAME=workflow_dispatch LAUNCH_SHA="$GITHUB_SHA"
-    LAUNCH_SHA=wrong reject
-    GITHUB_EVENT_NAME=push reject
-    GITHUB_ACTOR=fixture reject
-    bash scripts/release.sh publish > "$sandbox/log" 2>&1
-)
 scenario=private reject
 bash scripts/release.sh publish > "$sandbox/log" 2>&1
 if grep -Eq ':latest |:0\.1 ' "$GITHUB_STEP_SUMMARY.calls"; then exit 1; fi
@@ -106,7 +98,7 @@ if INDEX_DIGEST=invalid bash scripts/release.sh promote; then exit 1; fi
 if scenario=private bash scripts/release.sh promote; then exit 1; fi
 [[ ! -s $GITHUB_STEP_SUMMARY.calls ]]
 bash scripts/release.sh promote
-grep -Fq "admitarr-server@$INDEX_DIGEST" "$GITHUB_STEP_SUMMARY.calls"
+grep -Fq "admitarr@$INDEX_DIGEST" "$GITHUB_STEP_SUMMARY.calls"
 grep -q ':0.1 ' "$GITHUB_STEP_SUMMARY.calls"
 grep -q ':latest ' "$GITHUB_STEP_SUMMARY.calls"
 cp LICENSE THIRD_PARTY_NOTICES.md dist/

@@ -3,7 +3,7 @@
 # For GHCR replace "build: ." with the image line below and set ADMITARR_DIGEST.
 x-runtime: &runtime
   build: .
-  # image: ghcr.io/evan-ribbey/admitarr-server@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+  # image: ghcr.io/evan-ribbey/admitarr@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
   user: "65532:65532"
   read_only: true
   cap_drop: [ALL]

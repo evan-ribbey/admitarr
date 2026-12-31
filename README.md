@@ -41,6 +41,10 @@ Copy the link before closing the dialog and send it privately. You can check pro
 
 ## Run Admitarr
 
+```sh
+docker pull ghcr.io/evan-ribbey/admitarr:v0.1.0
+```
+
 > [!NOTE]
 > [Download v0.1.0](https://github.com/evan-ribbey/admitarr/releases/tag/v0.1.0) · Start with a disposable account and [check your devices](docs/PILOT.md) before inviting guests.
 

@@ -9,6 +9,6 @@ First stable release of Admitarr, a self-hosted invitation wizard for Pocket ID,
 - Manage invitations from the CLI or a dashboard on a dedicated host or under `/admin`. Restrict dashboard access to a Pocket ID group.
 - Keep Jellyfin observation private with an optional home relay. The guest and admin interfaces follow the system theme with light and dark overrides.
 
-**Install** the Linux amd64 or arm64 image from `ghcr.io/evan-ribbey/admitarr-server:v0.1.0`. The standalone relay downloads are optional.
+**Install** the Linux amd64 or arm64 image from `ghcr.io/evan-ribbey/admitarr:v0.1.0`. The standalone relay downloads are optional.
 
-**Upgrading from RC8?** Back up the stopped stack, keep your project name, data, secrets, URLs and proxy routes, and update all services to the new image name and index digest. Existing invitations carry over.
+**Upgrading from RC8?** Back up the stopped stack, keep your project name, data, secrets, URLs and proxy routes, and update all services to the stable index digest. Existing invitations carry over.

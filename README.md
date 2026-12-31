@@ -10,7 +10,8 @@
 <p align="center">
   <a href="docs/QUICKSTART.md"><strong>Quick start</strong></a> &nbsp;·&nbsp;
   <a href="docs/README.md">Documentation</a> &nbsp;·&nbsp;
-  <a href="docs/FAQ.md">FAQ</a>
+  <a href="docs/FAQ.md">FAQ</a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 ![Three mobile screens showing passkey enrollment, Jellyfin TV pairing and the completed setup](docs/assets/guest-setup.jpg)

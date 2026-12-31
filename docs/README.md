@@ -43,6 +43,6 @@ The preference stays in the browser when local storage is available. Tabs on the
 <details>
 <summary>Project development</summary>
 
-[Contributing](../CONTRIBUTING.md) · [Publication checklist](PUBLIC.md) · [License](../LICENSE)
+[Roadmap](../ROADMAP.md) · [Contributing](../CONTRIBUTING.md) · [Publication checklist](PUBLIC.md) · [License](../LICENSE)
 
 </details>

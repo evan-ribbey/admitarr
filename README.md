@@ -41,20 +41,23 @@ Copy the link before closing the dialog and send it privately. You can check pro
 
 ## Run Admitarr
 
+The [default Compose file](examples/compose.yaml) pulls `ghcr.io/evan-ribbey/admitarr:latest` from GitHub Container Registry. It runs the wizard on loopback port **8484** and the dashboard on **8487**.
+
+**First install** · Follow the [Compose quick start](docs/QUICKSTART.md) to set up storage, guest URLs and dashboard sign-in. Choose a [dedicated host or shared `/admin` path](docs/ADMIN.md#dashboard-url) for HTTPS, or use a local key over SSH.
+
+**Upgrade** · Review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.
+
 ```sh
-docker pull ghcr.io/evan-ribbey/admitarr:v0.1.0
+docker compose up -d --pull always --wait
 ```
 
-> [!NOTE]
-> [Download v0.1.0](https://github.com/evan-ribbey/admitarr/releases/tag/v0.1.0) · Start with a disposable account and [check your devices](docs/PILOT.md) before inviting guests.
-
-The default [Compose example](examples/compose.yaml) runs the wizard on loopback port **8484** and the admin dashboard on **8487**. Choose a [dedicated host or shared `/admin` path](docs/ADMIN.md#dashboard-url) for HTTPS, or use a local key over SSH. Both interfaces follow the system theme by default and offer light and dark overrides.
+Still using a source build or a digest variable? [Switch your local Compose file once](docs/RELEASE.md#earlier-installations). Future upgrades use the same command.
 
 | Start here | What you’ll set up |
 | --- | --- |
-| [Docker Compose quick start](docs/QUICKSTART.md) | Build from source and send a first invitation without API keys. |
+| [Docker Compose quick start](docs/QUICKSTART.md) | Send a first invitation without API keys. |
 | [Cloudflare Tunnel and Tailscale](docs/NETWORKING.md) | Publish the wizard on a VPS while keeping the Jellyfin API key at home. |
-| [Komodo and GHCR](docs/RELEASE.md) | Pin an image by digest and plan upgrades and rollback. |
+| [Komodo and GHCR](docs/RELEASE.md) | Choose a version, verify downloads or roll back. |
 
 Each non-root `scratch` image contains one static Go binary for Linux amd64 or arm64. Admitarr stores data locally and needs no database server, third-party Go modules, external fonts or analytics. [Architecture](docs/PLAN.md) · [Other Compose layouts](examples/README.md)
 

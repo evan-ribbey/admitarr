@@ -118,7 +118,7 @@ publish() {
     {
         printf '### Admitarr %s\n\n' "$version"
         printf 'Commit `%s` · linux/amd64 and linux/arm64\n\n' "$revision"
-        printf '`%s@%s`\n\n`ADMITARR_DIGEST=%s`\n' "$image" "$digest" "${digest#sha256:}"
+        printf '`%s:%s`\n\n`%s@%s`\n' "$image" "$version" "$image" "$digest"
     } >> "$GITHUB_STEP_SUMMARY"
 }
 

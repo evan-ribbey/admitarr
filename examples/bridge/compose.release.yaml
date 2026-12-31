@@ -1,6 +1,6 @@
-# Standalone Komodo stack. Use the 64 hex digits of the multi-platform digest.
+# Standalone Komodo stack using the latest stable image.
 x-runtime: &runtime
-  image: ghcr.io/evan-ribbey/admitarr@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+  image: ghcr.io/evan-ribbey/admitarr:latest
   user: "65532:65532"
   read_only: true
   cap_drop: [ALL]

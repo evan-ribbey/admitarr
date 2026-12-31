@@ -2,9 +2,95 @@
 
 # Komodo and GHCR
 
-For a pinned deployment, verify the release and copy the **multi-platform index digest**. Use the same digest for the wizard, dashboard, operator and Seerr helper. For unreleased changes, [build from source](QUICKSTART.md).
+The [host example](../examples/compose.yaml) and [bridge release example](../examples/bridge/compose.release.yaml) pull the public GHCR image. No registry login or local build is required.
 
-[Changelog](../CHANGELOG.md) · [Upgrade and rollback](#upgrade-and-rollback) · [Earlier installations](#earlier-installations) · [Publication checklist](PUBLIC.md)
+[Install](QUICKSTART.md) · [Upgrade and rollback](#upgrade-and-rollback) · [Earlier installations](#earlier-installations) · [Verify downloads](#verify-release-assets)
+
+## Deploy
+
+For Komodo, use the stack directory containing your local `compose.yaml`, `.env`, secrets and data. Disable source builds. Keep the same Compose project name, profiles and [overlay order](../examples/README.md#optional-overlays) on every deployment.
+
+| Image reference | When to use it |
+| --- | --- |
+| `ghcr.io/evan-ribbey/admitarr:latest` | Default. Pull the newest stable release when you deploy. |
+| `ghcr.io/evan-ribbey/admitarr:0.1` | Stay on the 0.1 release line. |
+| `ghcr.io/evan-ribbey/admitarr:v0.1.0` | Stay on one release until you change the tag. |
+
+To pin a version, change `image` under `x-runtime` and in any separate dashboard overlay. For an immutable reference, use the full `ghcr.io/evan-ribbey/admitarr@sha256:…` value from the release notes. Keep every service on the same image.
+
+### Start and confirm
+
+```bash
+docker compose config --quiet
+docker compose up -d --pull always --wait
+docker compose exec -T admitarr /admitarr version
+docker compose exec -T admitarr /admitarr doctor
+```
+
+Check the reported version against the [release notes](https://github.com/evan-ribbey/admitarr/releases). Test a disposable invitation and, if enabled, the [Seerr helper](SEERR.md#start-the-helper).
+
+## Upgrade and rollback
+
+> [!WARNING]
+> An old snapshot can reactivate revoked invitations and sessions. Never serve restored data before invalidating old records.
+
+Check the [4 MiB storage limit](OPERATIONS.md#storage-and-retention) before switching versions. Pilot releases use snapshot version 1.
+
+### Before replacing containers
+
+- [ ] Record the running version with `docker compose exec -T admitarr /admitarr version`. Keep the previous image, configuration and secret references. A floating tag can change. For a source build, keep the old image and stack definition.
+- [ ] Pause invitations and provisioning. To shorten downtime, you can run `docker compose pull` before stopping the stack.
+- [ ] Let any operator finish and run `docker compose stop` before copying state. Back up the entire local data directory to protected storage outside the project. Preserve ownership and modes.
+
+<details>
+<summary>Example backup with a private directory already mounted</summary>
+
+```bash
+archive="/private-backups/admitarr-$(date -u +%Y%m%dT%H%M%S).tgz"
+sudo tar -C ./data -czf "$archive" . &&
+  sudo chmod 0600 "$archive" &&
+  sudo tar -tzf "$archive" >/dev/null
+```
+
+Never commit the archive. Confirm you can restore it in an isolated environment.
+
+</details>
+
+### Switch versions
+
+With `:latest`, run the following command after backup. Compose pulls the stable image and recreates changed services. If you pinned a version, update the reference first.
+
+```sh
+docker compose up -d --pull always --wait
+```
+
+If you already pulled the image before stopping, use `--pull never` instead. [Confirm the running version and health](#start-and-confirm) before issuing invitations.
+
+### If something fails
+
+1. Stop all writers. Restore your previous configuration and profiles. Pin the previous version tag or digest explicitly.
+2. Keep current data if the previous binary supports it. Older writers may discard fields. Keep the operator, dashboard and wizard on the same build.
+3. If the state is incompatible, preserve the failed directory. Restore the matching backup to an empty private data directory.
+4. Keep the public service offline. Using the rollback configuration, list and revoke **every restored record**.
+
+```bash
+docker compose run --rm --no-deps admitarr list
+docker compose run --rm --no-deps admitarr revoke INVITATION_ID
+docker compose run --rm --no-deps admitarr list
+```
+
+Verify the list is empty before restarting. Reconcile upstream accounts, login codes and sessions before issuing fresh invitations.
+
+## Earlier installations
+
+Your local `compose.yaml` is ignored by Git. Edit it in place to preserve custom settings. Replace `build: .` or the digest-based image line under `x-runtime` with the following line, retaining the other runtime settings.
+
+```yaml
+x-runtime: &runtime
+  image: ghcr.io/evan-ribbey/admitarr:latest
+```
+
+Update any separate service or overlay that specifies its own image. Once no active file references `ADMITARR_DIGEST`, remove it from `.env`. Keep the project name, data directory, secrets, URLs, profiles and proxy routes. Check `docker compose config --images` and follow [upgrade and rollback](#upgrade-and-rollback).
 
 ## Verify release assets
 
@@ -32,7 +118,7 @@ On Linux, run these commands from that checkout with GitHub CLI, jq and sha256su
 )
 ```
 
-Compare the final 64 hex digits with `ADMITARR_DIGEST` in the workflow summary. Stop on any mismatch.
+Compare the 64 hex digits with the index digest in the release notes. Stop on any mismatch.
 
 | File | Purpose |
 | --- | --- |
@@ -43,90 +129,6 @@ Compare the final 64 hex digits with `ADMITARR_DIGEST` in the workflow summary. 
 | `SHA256SUMS` | SHA-256 checksums of the other release assets |
 
 Checksums detect changed downloads. Verify the source of the checksums independently. Private builds do not create public transparency records. Public releases require GitHub attestations for the assets and image digest.
-
-## Deploy
-
-1. Find a successful [Release](https://github.com/evan-ribbey/admitarr/actions/workflows/release.yml) run. Confirm package visibility and verify **ADMITARR_DIGEST** above.
-2. Pull the public image by digest. No registry credentials are required.
-3. In Komodo, set the stack directory to the repository root and disable automatic builds and updates. Keep local settings outside tracked templates.
-4. Configure the files below. Keep the project name, data path and network stable across upgrades.
-
-| Setting | Value |
-| --- | --- |
-| Host networking | Copy [the default](../examples/compose.yaml) to `compose.yaml`. Replace `build: .` with the commented `image` line under `x-runtime`. |
-| Shared network | Alternatively copy [the bridge release file](../examples/bridge/compose.release.yaml) to `compose.yaml`. |
-| `ADMITARR_DIGEST` | The 64 hex digits of the multi-platform index digest. Never use a staging tag, commit or architecture digest. |
-| Guest URLs and storage | Prepare [storage and secrets](QUICKSTART.md#1-prepare-the-host) and [guest addresses](QUICKSTART.md#2-set-the-guest-addresses). Preserve your image selection. |
-| Admin console | The current host base requires [Pocket ID sign-in](ADMIN.md#pocket-id-sign-in) or a [private admin key](ADMIN.md#start-the-dashboard). Preserve it across upgrades. |
-| Optional overrides | Edit your local `compose.yaml` for [reader](PROVISION.md#check-for-a-passkey) or [observer](JELLYFIN.md) settings. Preserve the pinned image. |
-| Network | Choose [host, shared Docker or Tailscale overlays](NETWORKING.md) supported by your image. |
-| Optional Seerr helper | Enable `COMPOSE_PROFILES=seerr` and `ADMITARR_SEERR_BRIDGE=true` after [routing the helper](SEERR.md#route-the-helper). |
-
-### Start and confirm
-
-For a single file, leave `COMPOSE_FILE` unset. If you use [overlays](../examples/README.md#optional-overlays), list them after your local base in Komodo’s order. When upgrading, [back up first](#upgrade-and-rollback).
-
-```bash
-docker compose config --quiet
-docker compose pull
-docker compose up -d --no-build --wait
-docker compose exec -T admitarr /admitarr version
-docker compose exec -T admitarr /admitarr doctor
-```
-
-Compare the version and full revision with the workflow summary. Confirm observer modes and test a disposable invitation. If using Seerr, run its [health check](SEERR.md#start-the-helper).
-
-The one-shot operator is included in the release stack. Follow [provisioning](PROVISION.md) and skip the source build step.
-
-## Upgrade and rollback
-
-> [!WARNING]
-> An old snapshot can reactivate revoked invitations and sessions. Never serve restored data before invalidating old records.
-
-Check the [4 MiB storage limit](OPERATIONS.md#storage-and-retention) before switching versions. Pilot releases use snapshot version 1.
-
-### Before replacing containers
-
-- [ ] Keep the previous digest, configuration, secret references and image. For a source build, keep the old image and stack definition.
-- [ ] Pull the new image before downtime. Pause invitations and provisioning.
-- [ ] Stop the wizard, admin console and any active operator before copying state. Back up the entire local data directory to protected storage outside the project. Preserve ownership and modes.
-
-<details>
-<summary>Example backup with a private directory already mounted</summary>
-
-```bash
-archive="/private-backups/admitarr-$(date -u +%Y%m%dT%H%M%S).tgz"
-sudo tar -C ./data -czf "$archive" . &&
-  sudo chmod 0600 "$archive" &&
-  sudo tar -tzf "$archive" >/dev/null
-```
-
-Never commit the archive. Confirm you can restore it in an isolated environment.
-
-</details>
-
-### Switch versions
-
-Apply the new digest and matching Compose configuration. Start a single stack and verify health, version, doctor and the [pilot checks](PILOT.md) before issuing invitations.
-
-### If something fails
-
-1. Stop all writers. Restore the previous digest, configuration and profiles.
-2. Keep current data if the previous binary supports it. Older writers may discard fields. Keep the operator, dashboard and wizard on the same build.
-3. If the state is incompatible, preserve the failed directory. Restore the matching backup to an empty private data directory.
-4. Keep the public service offline. Using the rollback configuration, list and revoke **every restored record**.
-
-```bash
-docker compose run --rm --no-deps admitarr list
-docker compose run --rm --no-deps admitarr revoke INVITATION_ID
-docker compose run --rm --no-deps admitarr list
-```
-
-Verify the list is empty before restarting. Reconcile upstream accounts, login codes and sessions before issuing fresh invitations.
-
-## Earlier installations
-
-For an RC8 deployment, clone this repository into a separate directory. Preserve local overrides, secrets, project name, origin, proxy routes and storage. Back up the stopped stack before switching all services to the public image and digest. Follow [upgrade and rollback](#upgrade-and-rollback).
 
 ## Publish
 

@@ -78,16 +78,16 @@ Put the relay token in `./secrets/observer`. In relay mode the native Jellyfin k
 sudo chown 65532:65532 ./secrets/observer
 sudo chmod 0400 ./secrets/observer
 docker compose config --quiet
-docker compose up -d --build --wait
+docker compose up -d --wait
 docker compose exec -T admitarr /admitarr doctor
 ```
 
 Expect **pinned Tailscale IP (no DNS fallback)** and three readable APIs. Run this inside the wizard container. The regular health check only tests its listener.
 
 <details>
-<summary>Release image or native wizard</summary>
+<summary>Source build or native wizard</summary>
 
-- For a [verified release](RELEASE.md), set the digest and use the [pinned deployment commands](RELEASE.md#start-and-confirm).
+- For a source build, add `--build` to the startup command.
 - A native wizard needs `ADMITARR_JELLYFIN_ROUTE=tailscale` and `ADMITARR_JELLYFIN_KEY_FILE` pointing to the observer credential. Export the other settings above as well. The Compose overlay supplies these settings for containers.
 
 </details>

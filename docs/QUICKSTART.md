@@ -2,7 +2,7 @@
 
 # Docker Compose quick start
 
-Start with an existing Pocket ID user. This guide builds from source and uses guest confirmation without service API keys. To deploy a pinned image, use the [release guide](RELEASE.md).
+Start with an existing Pocket ID user. Compose pulls the prebuilt stable image from GHCR. Guest confirmation works without service API keys. See [upgrades and version selection](RELEASE.md) for existing installations.
 
 **Before you start**
 
@@ -60,7 +60,7 @@ Keep your local `compose.yaml` and `.env` in the repository root. Both are ignor
 | Proxy location | Local file | HTTP target |
 | --- | --- | --- |
 | Host-installed or host-networked `cloudflared` | Default copy. Keep `ADMITARR_LOOPBACK_ONLY: "true"` | `http://127.0.0.1:8484` |
-| Container on an existing Docker network | Copy [the bridge base](../examples/bridge/compose.yaml) instead and set `PROXY_NETWORK` | `http://admitarr:8484` |
+| Container on an existing Docker network | Copy [the bridge base](../examples/bridge/compose.release.yaml) instead and set `PROXY_NETWORK` | `http://admitarr:8484` |
 
 Point the welcome hostname at that target. For Nginx Proxy Manager, create a Proxy Host with the target scheme, hostname and port, then enable HTTPS. For a tunnel, see [Cloudflare routing](NETWORKING.md#add-the-cloudflare-route).
 
@@ -71,7 +71,7 @@ Point the welcome hostname at that target. For Nginx Proxy Manager, create a Pro
 
 ```bash
 docker compose config --quiet
-docker compose up -d --build --wait
+docker compose up -d --pull always --wait
 docker compose exec -T admitarr /admitarr doctor
 ```
 

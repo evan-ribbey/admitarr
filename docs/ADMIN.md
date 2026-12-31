@@ -90,7 +90,7 @@ mkdir -p -m 0700 secrets
   sudo chown 65532:65532 secrets/admin
 ```
 
-Use your normal Compose files for every command. For a source build, add `--build` to the startup command when updating. For a release image, [pull the pinned digest](RELEASE.md#start-and-confirm) first.
+Use your normal Compose files for every command. For a source build, add `--build` to the startup command when updating. For image updates, follow the [upgrade guide](RELEASE.md#upgrade-and-rollback).
 
 ```bash
 docker compose config --quiet

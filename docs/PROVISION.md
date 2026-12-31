@@ -62,10 +62,9 @@ For a private CA, mount a PEM file and set `ADMITARR_CA_FILE` to its container p
 
 To use a browser, [enable dashboard provisioning](ADMIN.md#enable-provisioning) and select **Create a new account**. The dashboard takes a lifetime in whole minutes.
 
-For CLI provisioning, the default `compose.yaml` includes the one-shot operator. For the **bridge source** example only, append `examples/bridge/compose.provision.yaml` to your [Compose files](../examples/README.md#optional-overlays). If using a release image, skip the build and run `docker compose --profile operator pull operator` first.
+For CLI provisioning, the default `compose.yaml` includes the one-shot operator. For the **bridge source** example only, append `examples/bridge/compose.provision.yaml` to your [Compose files](../examples/README.md#optional-overlays). For that source example, run `docker compose --profile operator build operator` first.
 
 ```bash
-docker compose --profile operator build operator
 docker compose run --rm --no-deps operator provision \
   -username alex -first Alex -last Example \
   -email alex@example.org -ttl 1h

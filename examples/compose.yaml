@@ -1,9 +1,7 @@
 # Copy to ./compose.yaml in the repository root. Keep local settings in .env.
 # Linux host proxy or cloudflared: http://127.0.0.1:8484
-# For GHCR replace "build: ." with the image line below and set ADMITARR_DIGEST.
 x-runtime: &runtime
-  build: .
-  # image: ghcr.io/evan-ribbey/admitarr@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+  image: ghcr.io/evan-ribbey/admitarr:latest
   user: "65532:65532"
   read_only: true
   cap_drop: [ALL]

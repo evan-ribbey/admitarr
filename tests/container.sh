@@ -5,11 +5,10 @@ image=${1:-admitarr:test}
 export ADMITARR_POCKET_GROUP_ID=10000000-0000-0000-0000-000000000001
 docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.yaml -f examples/bridge/compose.provision.yaml \
     -f examples/bridge/compose.seerr.yaml --profile operator config --quiet
-export ADMITARR_DIGEST=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.release.yaml --profile seerr --profile operator \
     config --format json | jq -e '
     (.services | length == 3) and
-    all(.services[]; .image == ("ghcr.io/evan-ribbey/admitarr@sha256:" + env.ADMITARR_DIGEST)
+    all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest"
         and .read_only and .user == "65532:65532" and (has("build") | not)
         and ((.ports // []) | length == 0)) and
     ((.services["admitarr-seerr"].volumes // []) | length == 0) and
@@ -25,7 +24,7 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
 "${host[@]}" config --format json | jq -e '
     (.services | keys == ["admitarr","admitarr-admin"]) and
     (.services["admitarr-admin"] as $admin |
-        $admin.build.context == env.PWD and $admin.command == ["admin"] and
+        $admin.command == ["admin"] and
         $admin.healthcheck.test == ["CMD","/admitarr","admin-healthcheck"] and
         $admin.network_mode == "host" and $admin.read_only and $admin.user == "65532:65532" and
         ($admin.ports // [] | length == 0) and
@@ -34,10 +33,11 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
         any($admin.volumes[]; .target == "/data" and .source == (env.PWD + "/data")) and
         any($admin.volumes[]; .target == "/run/secrets/admin" and .read_only and .source == (env.PWD + "/secrets/admin"))) and
     (.services.admitarr.volumes | length == 1) and
-    (.services.admitarr.build.context == env.PWD) and
+    all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and (has("build") | not)) and
     (.services.admitarr.volumes[0].source == (env.PWD + "/data"))' >/dev/null
 "${host[@]}" -f examples/compose.tailscale.yaml --profile seerr --profile operator config --format json | jq -e '
     (.services | length == 4) and
+    all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and (has("build") | not)) and
     all((.services.admitarr, .services["admitarr-seerr"]); .network_mode == "host" and
         .environment.ADMITARR_LOOPBACK_ONLY == "true" and
         ((.ports // []) | length == 0) and ((.networks // {}) | length == 0)) and
@@ -59,7 +59,7 @@ admin=(docker compose --project-directory . --env-file .env.example -f examples/
     .services["admitarr-admin"] |
     .network_mode == "host" and .read_only and .user == "65532:65532" and
     .command == ["admin"] and .healthcheck.test == ["CMD","/admitarr","admin-healthcheck"] and
-    .image == ("ghcr.io/evan-ribbey/admitarr@sha256:" + env.ADMITARR_DIGEST) and
+    .image == "ghcr.io/evan-ribbey/admitarr:latest" and
     (.environment | has("ADMITARR_OPERATOR_KEY_FILE") | not) and
     all(.volumes[]; .target != "/run/secrets/operator")' >/dev/null
 "${host[@]}" -f examples/compose.admin-provision.yaml config --format json | jq -e '

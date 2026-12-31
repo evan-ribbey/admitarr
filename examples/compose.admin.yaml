@@ -3,7 +3,7 @@
 # Linux host only. Forward only the configured admin prefix or dedicated host.
 services:
   admitarr-admin:
-    image: ghcr.io/evan-ribbey/admitarr@sha256:${ADMITARR_DIGEST:?Set the release digest without sha256 prefix}
+    image: ghcr.io/evan-ribbey/admitarr:latest
     command: ["admin"]
     network_mode: host
     restart: unless-stopped

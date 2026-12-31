@@ -61,7 +61,7 @@ for scenario in new private public error duplicate outage mismatch; do
     : > "$GITHUB_STEP_SUMMARY.calls"
     if bash scripts/release.sh publish > "$sandbox/log" 2>&1; then
         [[ $scenario == private ]]
-        grep -qE 'ADMITARR_DIGEST=c{64}' "$GITHUB_STEP_SUMMARY"
+        grep -qE 'admitarr@sha256:c{64}' "$GITHUB_STEP_SUMMARY"
         grep -Fq ":$(cat VERSION) " "$GITHUB_STEP_SUMMARY.calls"
         if grep -q ':latest' "$GITHUB_STEP_SUMMARY.calls"; then exit 1; fi
         grep -Fq ":sha-$GITHUB_SHA " "$GITHUB_STEP_SUMMARY.calls"

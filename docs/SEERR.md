@@ -21,8 +21,8 @@ Guests can sign in manually or use the optional helper. It checks for a matching
 The helper has no data volume or keys. Its [theme preference](README.md#appearance) stays on the Seerr origin. With the default file it listens on `127.0.0.1:8485` on the host. With a bridge, the **Seerr proxy** must share its Docker network to reach `http://admitarr-seerr:8485`. For separate hosts, see [split deployments](NETWORKING.md#choose-the-ingress).
 
 ```bash
-# Source builds. For a pinned release, pull first and replace --build with --no-build.
-docker compose up -d --build --wait
+# For the bridge source example, add --build.
+docker compose up -d --wait
 docker compose exec -T admitarr /admitarr doctor
 docker compose exec -T admitarr-seerr /admitarr bridge-healthcheck
 ```

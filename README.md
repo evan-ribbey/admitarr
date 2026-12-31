@@ -43,9 +43,22 @@ Copy the link before closing the dialog and send it privately. You can check pro
 
 The [default Compose file](examples/compose.yaml) pulls `ghcr.io/evan-ribbey/admitarr:latest` from GitHub Container Registry. It runs the wizard on loopback port **8484** and the dashboard on **8487**.
 
-**First install** · Follow the [Compose quick start](docs/QUICKSTART.md) to set up storage, guest URLs and dashboard sign-in. Choose a [dedicated host or shared `/admin` path](docs/ADMIN.md#dashboard-url) for HTTPS, or use a local key over SSH.
+### First install
 
-**Upgrade** · Review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.
+Download [compose.yaml](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml) and [.env.example](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example). These commands create a new directory and save the example as `.env`. No Git checkout is needed.
+
+```sh
+mkdir -m 700 admitarr &&
+cd admitarr &&
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml -o compose.yaml &&
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example -o .env
+```
+
+[Finish setup](docs/QUICKSTART.md#1-prepare-the-host) from the storage step. Prepare the data directory, choose dashboard sign-in, edit `.env` and configure your proxy before starting Compose.
+
+### Upgrade
+
+Review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.
 
 ```sh
 docker compose up -d --pull always --wait

@@ -62,7 +62,14 @@ ADMITARR_JELLYFIN_PROVIDER=pocket-id
 
 ### Select the Compose files
 
-Copy your chosen base to the root as `compose.yaml`. Keep that file local. For either proxy layout, enable the private observer by adding this to `.env`.
+For a two-file installation, run this in your stack directory to download the overlay.
+
+```sh
+mkdir -p examples
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.tailscale.yaml -o examples/compose.tailscale.yaml
+```
+
+For a single base file, add this to `.env`. If you already use overlays, append `:examples/compose.tailscale.yaml` to your existing `COMPOSE_FILE` value.
 
 ```dotenv
 COMPOSE_FILE=compose.yaml:examples/compose.tailscale.yaml

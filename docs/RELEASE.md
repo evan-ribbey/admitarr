@@ -96,6 +96,8 @@ Update any separate service or overlay that specifies its own image. Once no act
 
 The signed v0.1.0 metadata records the retired launch package. Pull `ghcr.io/evan-ribbey/admitarr` using the verified index digest below. If you use the v0.1.0 Compose templates, replace the old image name in each service and keep the digest unchanged.
 
+This optional check uses a separate source checkout. You can install and upgrade without Git.
+
 Choose a completed build from [GitHub Releases](https://github.com/evan-ribbey/admitarr/releases). Check out the corresponding tag in a separate directory. Confirm the revision in the [Release workflow](https://github.com/evan-ribbey/admitarr/actions/workflows/release.yml) matches your checkout.
 
 On Linux, run these commands from that checkout with GitHub CLI, jq and sha256sum.

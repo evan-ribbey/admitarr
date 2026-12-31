@@ -2,6 +2,20 @@
 # Run against a local image only. No production data, proxy network or ports.
 set -euo pipefail
 image=${1:-admitarr:test}
+# A standalone install must resolve .env and both default services outside the checkout.
+(
+    stack=$(mktemp -d)
+    trap 'rm -rf "$stack"' EXIT
+    cp examples/compose.yaml "$stack/compose.yaml"
+    cp .env.example "$stack/.env"
+    cd "$stack"
+    unset COMPOSE_FILE COMPOSE_PROFILES ADMITARR_URL
+    docker compose config --format json | jq -e '
+        (.services | keys == ["admitarr","admitarr-admin"]) and
+        all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and
+            (has("build") | not) and .environment.ADMITARR_URL == "https://welcome.example.com" and
+            any(.volumes[]; .target == "/data" and .source == (env.PWD + "/data")))' >/dev/null
+)
 export ADMITARR_POCKET_GROUP_ID=10000000-0000-0000-0000-000000000001
 docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.yaml -f examples/bridge/compose.provision.yaml \
     -f examples/bridge/compose.seerr.yaml --profile operator config --quiet

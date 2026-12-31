@@ -6,22 +6,31 @@ Start with an existing Pocket ID user. Compose pulls the prebuilt stable image f
 
 **Before you start**
 
-- A Linux host with Git, OpenSSL, Docker and Docker Compose v2.
+- A Linux host with Docker and Docker Compose v2. The commands use curl for downloads and OpenSSL for local key generation.
 - Running Pocket ID, Jellyfin and Seerr services with HTTPS addresses.
 - A dedicated HTTPS hostname for Admitarr and a reverse proxy or tunnel.
 - A disposable non-admin account that can sign in to Jellyfin.
 - A free loopback port for each [enabled service](PLAN.md#processes-and-ports). The host defaults use 8484 and 8487.
 
 > [!IMPORTANT]
-> **Already deployed?** [Read the migration instructions](../examples/README.md#migrate-an-existing-checkout) before updating. The commands below assume a fresh checkout.
+> **Already deployed?** Keep your existing files and follow the [upgrade guide](RELEASE.md#upgrade-and-rollback). The download commands are for new installations.
 
 ## 1. Prepare the host
 
+**Download the two files.** Save [compose.yaml](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml) and [.env.example](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example) together, naming the second file `.env`. Skip this block if you already ran it from the README.
+
+```sh
+mkdir -m 700 admitarr &&
+cd admitarr &&
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.yaml -o compose.yaml &&
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.example -o .env
+```
+
+For a proxy on a shared Docker network, download [the bridge release file](https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/bridge/compose.release.yaml) as `compose.yaml` instead of the host file.
+
+**Prepare storage.** Run these commands inside your new `admitarr` directory.
+
 ```bash
-git clone https://github.com/evan-ribbey/admitarr.git
-cd admitarr
-cp .env.example .env
-cp examples/compose.yaml compose.yaml
 sudo install -d -o 65532 -g 65532 -m 0700 data
 mkdir -p -m 0700 secrets
 ```
@@ -55,12 +64,12 @@ Use the Jellyfin URL guests can open on their devices. A private API address goe
 
 ## 3. Choose one proxy layout
 
-Keep your local `compose.yaml` and `.env` in the repository root. Both are ignored by Git. Leave `COMPOSE_FILE` unset for a single file.
+Keep `compose.yaml`, `.env`, `data/` and `secrets/` together in the stack directory. Leave `COMPOSE_FILE` unset for a single file.
 
 | Proxy location | Local file | HTTP target |
 | --- | --- | --- |
-| Host-installed or host-networked `cloudflared` | Default copy. Keep `ADMITARR_LOOPBACK_ONLY: "true"` | `http://127.0.0.1:8484` |
-| Container on an existing Docker network | Copy [the bridge base](../examples/bridge/compose.release.yaml) instead and set `PROXY_NETWORK` | `http://admitarr:8484` |
+| Host-installed or host-networked `cloudflared` | Default host file. Keep `ADMITARR_LOOPBACK_ONLY: "true"` | `http://127.0.0.1:8484` |
+| Container on an existing Docker network | Use the bridge release file from step 1 and set `PROXY_NETWORK` | `http://admitarr:8484` |
 
 Point the welcome hostname at that target. For Nginx Proxy Manager, create a Proxy Host with the target scheme, hostname and port, then enable HTTPS. For a tunnel, see [Cloudflare routing](NETWORKING.md#add-the-cloudflare-route).
 

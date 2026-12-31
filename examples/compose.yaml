@@ -1,4 +1,4 @@
-# Copy to ./compose.yaml in the repository root. Keep local settings in .env.
+# Save as compose.yaml beside .env in your stack directory.
 # Linux host proxy or cloudflared: http://127.0.0.1:8484
 x-runtime: &runtime
   image: ghcr.io/evan-ribbey/admitarr:latest

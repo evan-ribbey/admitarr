@@ -122,7 +122,14 @@ For any HTTPS layout, preserve the external Host including port, Origin, cookies
 
 ## Enable provisioning
 
-The dashboard can guide existing users without a Pocket ID API key. To create accounts, [prepare the operator credential and guest group](PROVISION.md#prepare-the-credentials). Append `examples/compose.admin-provision.yaml` **after** the existing [Compose files](../examples/README.md#optional-overlays). For the default host layout without other overlays, set the following in `.env`.
+The dashboard can guide existing users without a Pocket ID API key. To create accounts, [prepare the operator credential and guest group](PROVISION.md#prepare-the-credentials). Append `examples/compose.admin-provision.yaml` **after** the existing [Compose files](../examples/README.md#optional-overlays). For a two-file installation, run this in your stack directory to download the overlay.
+
+```sh
+mkdir -p examples
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.admin-provision.yaml -o examples/compose.admin-provision.yaml
+```
+
+For a single base file, add this to `.env`. If you already use overlays, append `:examples/compose.admin-provision.yaml` to your existing `COMPOSE_FILE` value.
 
 ```dotenv
 COMPOSE_FILE=compose.yaml:examples/compose.admin-provision.yaml

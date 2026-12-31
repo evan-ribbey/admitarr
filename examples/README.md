@@ -1,6 +1,6 @@
 # Choose a Compose example
 
-Copy **one base** to `compose.yaml` in the repository root. Git ignores your copy. Keep `.env`, `data/` and `secrets/` beside it. Run commands from that directory so relative paths point to your checkout. Review template updates manually when upgrading.
+Follow the [two-file quick start](../docs/QUICKSTART.md) for a prebuilt installation. Save **one base** as `compose.yaml` beside `.env`, `data/` and `secrets/`. Run Compose from that directory. Only source builds require a checkout.
 
 | Proxy location | Base to copy | Wizard target |
 | --- | --- | --- |
@@ -10,12 +10,19 @@ Copy **one base** to `compose.yaml` in the repository root. Git ignores your cop
 
 ## Host or bridge
 
-- **Host** is the default. It includes the [dashboard](../docs/ADMIN.md#start-the-dashboard) on loopback port 8487. Prepare a local key or [Pocket ID sign-in](../docs/ADMIN.md#pocket-id-sign-in) first. Keep `ADMITARR_LOOPBACK_ONLY` enabled. The default pulls `ghcr.io/evan-ribbey/admitarr:latest`. For local development, replace the `image` line under `x-runtime` with `build: .` and run `docker compose up -d --build --wait`.
+- **Host** is the default. It includes the [dashboard](../docs/ADMIN.md#start-the-dashboard) on loopback port 8487. Prepare a local key or [Pocket ID sign-in](../docs/ADMIN.md#pocket-id-sign-in) first. Keep `ADMITARR_LOOPBACK_ONLY` enabled. The default pulls `ghcr.io/evan-ribbey/admitarr:latest`. For local development in a repository checkout, replace the `image` line under `x-runtime` with `build: .` and run `docker compose up -d --build --wait`.
 - **Bridge** connects to the existing external network named by `PROXY_NETWORK`. The wizard listens on the container network. Manage invitations with the [CLI](../docs/OPERATIONS.md) or add the dashboard separately. A bridge-networked proxy cannot reach the host’s loopback dashboard at its own `127.0.0.1`.
 
 Both the host base and the dashboard overlay support a [dedicated host or shared `/admin` path](../docs/ADMIN.md#dashboard-url). Both the host and bridge release bases include optional operator and Seerr profiles.
 
 ## Optional overlays
+
+For a standalone installation, download only the overlays you need. Keep their relative paths so the examples in this guide work. For example, to add the optional dashboard to a bridge deployment, run this in the stack directory.
+
+```sh
+mkdir -p examples
+curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/examples/compose.admin.yaml -o examples/compose.admin.yaml
+```
 
 Set `COMPOSE_FILE` in `.env` only if combining files. Start with your local `compose.yaml`, then append paths separated by `:` on Linux. Include `compose.override.yaml` explicitly if you use one. Keep the same order for every command.
 

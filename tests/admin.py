@@ -19,6 +19,12 @@ def check(browser, width):
     page.goto(origin)
     page.fill("#key", key)
     page.click("#login button")
+    page.click("#customize")
+    page.locator("#branding summary").last.click()
+    assert page.locator("#editor").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.fill("#branding [name=Site]", "Test cinema")
+    expect(page.locator("#sample-title")).to_contain_text("Test cinema")
+    page.click("#dismiss")
     page.click("#create")
     assert page.locator("#mode option").nth(1).evaluate("(option) => option.disabled")
     page.fill("[name=Name]", "<b>Test</b>")
@@ -96,6 +102,14 @@ def check_oidc(browser):
     pending = []
     page.route(origin + "/invite", lambda r: pending.append(r))
     page.fill("#search", "Private search")
+    page.route(origin + "/branding", lambda r: r.fulfill(json=dict(
+        Defaults=dict(Site="Admitarr", Title="Welcome", Welcome="Join us"), Overrides={}, Revision="")))
+    page.click("#customize")
+    page.locator("#branding summary").last.click()
+    assert page.locator("#editor").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.fill("#branding [name=Site]", "Test cinema")
+    expect(page.locator("#sample-title")).to_contain_text("Test cinema")
+    page.click("#dismiss")
     page.click("#create")
     page.fill("[name=Name]", "Private guest")
     with page.expect_request(origin + "/invite"):

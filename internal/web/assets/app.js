@@ -1,5 +1,7 @@
 'use strict';
 const el = selector => document.querySelector(selector);
+const brand = document.body.dataset;
+const provider = brand.provider;
 const controls = el('#controls');
 const notice = el('#notice');
 let enrollment, enrollmentOpened=false, invitation = location.hash.slice(1);
@@ -91,12 +93,22 @@ function action(text, run, primary=false) {
   return item;
 }
 function show(title, body) {
-  document.title=title+' · Admitarr';
+  document.title=title+' · '+brand.site;
   notice.classList.remove('error');
   controls.replaceChildren();
   notice.textContent='';
   el('h1').textContent=title;
   el('#body').textContent=body;
+}
+function help(label, text){
+  const panel=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent=label;
+  const body=document.createElement('p');
+  body.textContent=text;
+  panel.append(summary,body);
+  controls.append(panel);
+  return panel;
 }
 let viewed, checking=false, queued;
 function navigate(delta){
@@ -118,7 +130,7 @@ function navigation(step){
   const row=document.createElement('div');
   row.className='navigation';
   if(step>0) row.append(action('Back',()=>navigate(-1)));
-  if(step<4) row.append(action(step===3?'Finish':'Next',()=>navigate(1)));
+  if(step<4) row.append(action(step===3?'Finish':step===1&&!state.guide&&step===state.step?'I see my library':'Next',()=>navigate(1)));
   controls.append(row);
 }
 
@@ -149,22 +161,27 @@ function draw(s,step=s.step){
   el('#label').textContent=step===4?'END OF GUIDE':'STEP '+(step+1)+' OF 4';
   el('#footer').textContent=s.guide?'SETUP GUIDE  /  PROGRESS NOT SAVED':'GUEST  /  '+s.name;
   const skip=()=>action('Skip for now',()=>request('skip')).className='quiet';
-  const emailHelp='Need a passkey? Open Pocket ID and choose “Other ways to sign in” → “Email me a login code”. Enter the code, then choose “Add passkey”. If email isn’t available or the code doesn’t arrive, ask your host for help.';
+  const emailHelp='In '+provider+', choose “Other ways to sign in”. If you see “Email me a login code”, choose it and enter the code there. Then choose “Add passkey”. If email isn’t offered or no code arrives, ask your host for help.';
   if(step===0){
-    if(enrollment && s.provisioned){
-      show('Create your passkey','Open your one-time link below. In Pocket ID, choose “Sign in”, then “Add passkey”. Use your face, fingerprint or device PIN to save it, then return to this tab.');
-      action('Set up Pocket ID ↗',()=>{
-        enrollmentOpened=true;
+    const passkey='A passkey lets you sign in without a password. Use your face, fingerprint or screen lock when your device asks.';
+    if(enrollment && s.provisioned && !enrollmentOpened){
+      show('Create your passkey',passkey+'\n\nIn '+provider+', choose “Sign in”, then “Add passkey”. Come back here after you save it.');
+      action('Set up '+provider+' ↗',()=>{
         window.open(enrollment,'_blank','noopener,noreferrer');
+        enrollmentOpened=true;
+        enrollment=undefined;
+        draw(s,step);
       },true);
     }else if(s.provisioned){
-      show('Continue setup','Your one-time link was already issued. Finish in the original Pocket ID tab, then choose Next. If you closed it, try signing in below.\n\n'+emailHelp);
-      action('Open Pocket ID ↗',s.pocket,true);
+      show('Finish signing in','Return to the '+provider+' tab and choose “Add passkey”. Once it’s saved, come back and choose Next. If you closed the tab, try signing in below.');
+      action('Open '+provider+' ↗',s.pocket,true);
     }else{
-      show(s.guide?'Continue setup':'Use your Pocket ID account',
-        (s.guide?'If you already have a passkey, choose Next to sign in to Jellyfin.':'Already have a passkey for this account? Choose Next.')+'\n\n'+emailHelp);
-      action('Open Pocket ID ↗',s.pocket,true);
+      show(s.guide?'Continue setup':'Use your '+provider+' account',
+        passkey+'\n\nAlready set up? Choose Next. If you’re unsure, try signing in with '+provider+' first.');
+      action('Open '+provider+' ↗',s.pocket,true);
     }
+    help('No passkey or sign-in code?',emailHelp);
+    help('Canceled a prompt or seeing another device?', 'Return to '+provider+' and choose “Add passkey” again. Choose this device or your usual password manager. Only enter your PIN in your device’s own prompt. Never send a code or PIN to your host.');
     if(s.check && !reviewing){
       notice.textContent='Checking for a saved passkey. You can also choose Next.';
       action('Check passkey',()=>request('check'));
@@ -172,17 +189,29 @@ function draw(s,step=s.step){
       schedule();
     }
   }else if(step===1){
-    show('Sign in to Jellyfin','Open Jellyfin and choose Pocket ID. Sign in with your passkey, then return here when you see your library.\n\nIf you’re denied access, ask your host to check your Jellyfin group in Pocket ID.');
+    show('Sign in to Jellyfin','Choose “'+provider+'” in Jellyfin. Unlock your device if asked. When you see your movies and shows, come back to this tab.');
     action('Open Jellyfin ↗',s.jellyfin,true);
+    help('I see a password box','Look for the “'+provider+'” sign-in button instead. If you don’t see it, ask your host where to sign in. Never type your device PIN into a password box.');
+    help('I can’t use my passkey','Choose Back to review sign-in options. A passkey saved on another device might not be available here.');
+    help('This isn’t my account','Sign out of the other account in Jellyfin and '+provider+', then try again. Only approve a device you recognize.');
+    const message='I signed in to '+provider+', but Jellyfin says I don’t have access. Could you check my account?';
+    const denied=help('Jellyfin says I don’t have access','Send this message privately to your host. Leave out your invitation link and any codes.\n\n'+message);
+    if(navigator.clipboard){
+      const copy=action('Copy message',async()=>{
+        try{await navigator.clipboard.writeText(message);copy.textContent='Message copied';}
+        catch{copy.textContent='Select and copy the message above';}
+      });
+      denied.append(copy);
+    }
     if(s.observe && !reviewing){
-      notice.textContent='Checking for your sign-in. If your library is already open, choose Next.';
+      notice.textContent='Checking for your sign-in. You can also confirm below when your library opens.';
       action('Check sign-in',()=>request('check'));
       if(!sameStep) deadline=Date.now()+300000;
       schedule();
     }
 
   }else if(step===2){
-    show('Connect your TV','On your TV, open Jellyfin and enter the server address if prompted. Choose Quick Connect, then type the six characters shown on your TV here.');
+    show('Connect your TV','On your TV, open Jellyfin and choose Quick Connect. Enter the server address below if asked.\n\nOn your phone, enter the six characters from your own TV. You can skip this if you’re watching on another device.');
     const server=document.createElement('div');
     server.className='server';
     const title=document.createElement('strong');
@@ -273,6 +302,13 @@ function draw(s,step=s.step){
     action('Request on Seerr ↗',s.seerr);
     action('Manage passkeys ↗',s.pocket);
   }
+  const tip=[brand.signIn,brand.library,brand.tv,brand.requests][step];
+  if(tip){
+    const note=document.createElement('p');
+    note.className='host-tip';
+    note.textContent=tip;
+    controls.prepend(note);
+  }
   navigation(step);
   if(!sameStep){
     el('h1').focus({preventScroll:true});
@@ -281,7 +317,7 @@ function draw(s,step=s.step){
 }
 function schedule(){
   if(!state.tvState && Date.now()>=deadline){
-    notice.textContent='Automatic checks paused. Choose Next to continue, or check again manually.';
+    notice.textContent='Automatic checks paused. Continue below or check again manually.';
     return;
   }
   if(!document.hidden){
@@ -294,7 +330,7 @@ async function request(op){
   busy=true;clearTimeout(timer);
   try{
     const url=op==='redeem'?'redeem':op?'advance':'status';
-    const response=await api(url,!op?null:op==='redeem'?{token:invitation,allowGuide:true}:{step:state.step,action:op});
+    let response=await api(url,!op?null:op==='redeem'?{token:invitation,allowGuide:true}:{step:state.step,action:op});
     if(!response)return;
     if(op==='redeem' && response.status===400){
       unavailable();
@@ -335,20 +371,28 @@ async function request(op){
         return;
       }
       state.observe=false;
-      notice.textContent='We couldn’t check your sign-in. Choose Next when you see your library.';
+      notice.textContent='We couldn’t check your sign-in. Confirm below when your library opens.';
       return;
     }
     if(response.status===202){
       failures=0;
       if(op==='tv-check'){schedule();return;}
-      notice.textContent=state.step===1?'Waiting for Jellyfin. You can also choose Next.':'Waiting for a passkey. You can also choose Next.';
+      notice.textContent=state.step===1?'Waiting for Jellyfin. Confirm below when your library opens.':'Waiting for a passkey. You can also choose Next.';
       schedule();return;
     }
 
-    if(op && op!=='redeem' && (response.status===409||response.status===204)){setTimeout(()=>request(),0);return;}
+    if(op && op!=='redeem' && (response.status===409||response.status===204)){
+      // Reconcile before processing queued navigation. A successful check
+      // already advances the server step, so never replay Next on the new step.
+      response=await api('status');
+      if(!response)return;
+    }
     if(!response.ok)throw Error();
     if(op) failures=0;
-    draw(await response.json());
+    const saved=await response.json();
+    const back=queued?.delta===-1 && queued.step===viewed;
+    if(back) queued=undefined;
+    draw(saved,back?Math.min(viewed-1,saved.step):saved.step);
   }catch{
     if(op==='redeem' && invitation){
       notice.textContent='We couldn’t confirm whether setup started. Try Resume setup first. If that fails, reopen your invitation.';
@@ -399,10 +443,14 @@ async function openInvitation(){
     }
     notice.textContent='';
   }
+  const intro=document.createElement('p');
+  intro.className='intro';
+  intro.textContent='First you’ll sign in with '+provider+'. Then you’ll open Jellyfin. Keep this tab open so you can come back.';
+  controls.append(intro);
   action('Continue setup',()=>request('redeem'),true);
   const hint=document.createElement('p');
   hint.className='hint';
-  hint.textContent='Use the same browser to save your place. If you started on another device, you can still follow the guide here without saving progress.';
+  hint.textContent='Opened this in a messaging app? Before continuing, open the original link in your usual browser. Use that browser to save your place.';
   controls.append(hint);
 }
 // Keep the popup handle and challenge in memory only. The helper never posts

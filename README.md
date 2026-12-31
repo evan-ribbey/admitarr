@@ -40,6 +40,8 @@ In the [admin dashboard](docs/ADMIN.md), choose **New invitation**. Pick the opt
 
 Copy the link before closing the dialog and send it privately. You can check progress or revoke the invitation from the dashboard. The [CLI](docs/OPERATIONS.md) supports the same tasks.
 
+**Coming in 0.2.0** · [Customize the wizard and link previews](docs/BRANDING.md) with your sign-in name, welcome message, tips and artwork.
+
 ## Run Admitarr
 
 The [default Compose file](examples/compose.yaml) pulls `ghcr.io/evan-ribbey/admitarr:latest` from GitHub Container Registry. It runs the wizard on loopback port **8484** and the dashboard on **8487**.

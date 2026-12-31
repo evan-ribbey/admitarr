@@ -7,6 +7,20 @@ x-runtime: &runtime
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
 
+# Both processes share environment defaults and dashboard overrides in ./data.
+x-brand: &brand
+  ADMITARR_BRAND_NAME: "${ADMITARR_BRAND_NAME:-}"
+  ADMITARR_BRAND_PROVIDER: "${ADMITARR_BRAND_PROVIDER:-}"
+  ADMITARR_BRAND_TITLE: "${ADMITARR_BRAND_TITLE:-}"
+  ADMITARR_BRAND_WELCOME: "${ADMITARR_BRAND_WELCOME:-}"
+  ADMITARR_BRAND_SIGN_IN: "${ADMITARR_BRAND_SIGN_IN:-}"
+  ADMITARR_BRAND_LIBRARY: "${ADMITARR_BRAND_LIBRARY:-}"
+  ADMITARR_BRAND_TV: "${ADMITARR_BRAND_TV:-}"
+  ADMITARR_BRAND_REQUESTS: "${ADMITARR_BRAND_REQUESTS:-}"
+  ADMITARR_BRAND_LOGO: "${ADMITARR_BRAND_LOGO:-}"
+  ADMITARR_BRAND_BACKGROUND: "${ADMITARR_BRAND_BACKGROUND:-}"
+  ADMITARR_BRAND_PREVIEW: "${ADMITARR_BRAND_PREVIEW:-}"
+
 x-origins: &origins
   ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
   ADMITARR_JELLYFIN: ${ADMITARR_JELLYFIN:?Set Jellyfin origin}
@@ -29,7 +43,7 @@ services:
         bind:
           create_host_path: false
     environment:
-      <<: *origins
+      <<: [*origins, *brand]
       ADMITARR_JELLYFIN_ROUTE: "${ADMITARR_TAILSCALE_FILE:+tailscale}"
       ADMITARR_JELLYFIN_KEY_FILE: "${ADMITARR_TAILSCALE_FILE:+/run/secrets/jellyfin}"
       ADMITARR_JELLYFIN_API: "${ADMITARR_TAILSCALE_FILE:+${ADMITARR_JELLYFIN_API:-}}"
@@ -68,6 +82,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      <<: *brand
       ADMITARR_OPERATOR_KEY_FILE: "${ADMITARR_ADMIN_PROVISION_FILE:+/run/secrets/operator}"
       ADMITARR_POCKET_GROUP_ID: "${ADMITARR_ADMIN_PROVISION_FILE:+${ADMITARR_POCKET_GROUP_ID:-}}"
       ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}

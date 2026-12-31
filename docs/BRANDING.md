@@ -1,0 +1,48 @@
+[Admitarr](../README.md) / [Docs](README.md) / Guest experience
+
+# Make invitations feel familiar
+
+**In development for 0.2.0.** These settings require a build from `main`. The v0.1.0 image ignores them. To test in a separate checkout, follow the [setup guide](../README.md), copy `examples/compose.yaml` to `compose.yaml` at the repository root and replace the image line under `x-runtime` with `build: .`. Start with `docker compose up -d --build --wait` using disposable data and test accounts.
+
+## Use the dashboard
+
+1. Open **Guest experience** in the [dashboard](ADMIN.md).
+2. Enter the name guests see on the sign-in button in Jellyfin. If you call your Pocket ID instance **Family Login**, use that name here too. This changes the wizard instructions. Configure the actual sign-in button separately in Jellyfin.
+3. Set a welcome title and message. Add optional short notes for any step. The built-in instructions and safety reminders stay visible.
+4. Expand **Logo, background and link preview** to upload copies of your artwork. Check the sample title and message, then choose **Save guest settings**.
+
+Changes apply to all invitations on the next page load. Existing links still work. Let anyone using a one-time sign-in link finish before refreshing. Everything you enter is public, including the step notes. Keep guest information, credentials and private links out.
+
+Dashboard values override environment defaults **per field**. Clear a field or choose **Use default** for an image to inherit its default. **Clear overrides → Save guest settings** resets everything. Both processes share `/data/branding.json`. Include it and any image files in your normal data backup.
+
+## Use environment variables
+
+The [default Compose example](../examples/compose.yaml) passes the same settings to both services. Update an older Compose file to include the new environment entries, preserving local changes. For a custom stack, pass these variables to both the wizard and the admin service and mount the same data directory. Recreate both containers after changing defaults or replacing files.
+
+| Variable | What guests see | Limit |
+| --- | --- | --- |
+| `ADMITARR_BRAND_NAME` | Site name in the header and preview | 40 characters |
+| `ADMITARR_BRAND_PROVIDER` | Name used for Pocket ID throughout setup | 40 characters |
+| `ADMITARR_BRAND_TITLE` | Invitation heading and preview title | 80 characters |
+| `ADMITARR_BRAND_WELCOME` | Welcome message and preview description | 240 characters |
+| `ADMITARR_BRAND_SIGN_IN`, `ADMITARR_BRAND_LIBRARY`, `ADMITARR_BRAND_TV`, `ADMITARR_BRAND_REQUESTS` | Extra note for each step | 240 characters each |
+| `ADMITARR_BRAND_LOGO` | Square logo and browser icon | Filename |
+| `ADMITARR_BRAND_BACKGROUND` | Banner artwork | Filename |
+| `ADMITARR_BRAND_PREVIEW` | Social card, ideally 1200 × 630 | Filename |
+
+Use single-line plain text. For example, save a copy of your Pocket ID logo at `./data/branding/logo.png`, readable by UID 65532, and add these lines to `.env`.
+
+```dotenv
+ADMITARR_BRAND_NAME="Family Cinema"
+ADMITARR_BRAND_PROVIDER="Family Login"
+ADMITARR_BRAND_LOGO=logo.png
+ADMITARR_BRAND_LIBRARY="Choose Movies or Shows to start watching."
+```
+
+Use PNG or JPEG files up to 512 KiB each, at most 2400 pixels per side and 2.4 megapixels total. Admitarr re-encodes images to strip metadata. The same byte limit applies to the result. Resize an image if it fails validation. No external image URLs or Pocket ID API access are required.
+
+## Check a Messages preview
+
+Paste the **public home URL** into a private conversation to check the card without sharing a real invitation. The guest page serves Open Graph tags before JavaScript runs. The preview uses the dedicated image, then the background, then the [built-in landscape](../internal/web/assets/preview.jpg). Apps choose what to display and may cache an older card.
+
+Allow public HTTPS requests to `/` and `/assets/preview` through your tunnel or proxy without an interactive challenge. Check that `ADMITARR_URL` is the public wizard origin. Keep admin access protected. All invitations share one card. Fetching it never accepts an invitation. The full link, including everything after `#`, is still private. Never submit it to an online preview debugger.

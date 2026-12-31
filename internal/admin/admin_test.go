@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evan-ribbey/admitarr/internal/branding"
 	"github.com/evan-ribbey/admitarr/internal/pocket"
 	"github.com/evan-ribbey/admitarr/internal/store"
 )
@@ -162,4 +163,39 @@ func TestAdminMount(t *testing.T) {
 	}
 	call(t, c, "/invite", `{"Name":"Pat"}`, 404)
 	call(t, c, "/ops/admin/list", "{}", 200)
+}
+
+func TestBranding(t *testing.T) {
+	c := fixture(t)
+	var err error
+	c.Brand, err = branding.New(string(c.DB), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := c.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const body = `{"Overrides":{"Provider":"House" }}`
+	for _, fault := range []string{"auth", "origin"} {
+		r := httptest.NewRequest("POST", c.Origin+"/branding/save", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if fault != "auth" {
+			r.Header.Set("Authorization", "Bearer "+c.Key)
+		}
+		if fault != "origin" {
+			r.Header.Set("Origin", c.Origin)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code < 400 || c.Brand.Guest().Provider != "Pocket ID" {
+			t.Fatal(fault)
+		}
+	}
+	call(t, c, "/branding/save", `{"Overrides":{"Logo":"aGk="}}`, 400)
+	call(t, c, "/branding/save", body, 200)
+	call(t, c, "/branding/save", body, 409)
+	if !strings.Contains(call(t, c, "/branding", "{}", 200), `"Provider":"House"`) {
+		t.Fatal("override missing")
+	}
 }

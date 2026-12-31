@@ -4,20 +4,30 @@
   <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Guest setup · Admitarr</title>
+  <title>{{.Title}} · {{.Site}}</title>
+  <meta name="description" content="{{.Welcome}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{.Site}}">
+  <meta property="og:title" content="{{.Title}} · {{.Site}}">
+  <meta property="og:description" content="{{.Welcome}}">
+  <meta property="og:url" content="{{.Origin}}/">
+  <meta property="og:image" content="{{.Origin}}/assets/preview">
+  <meta property="og:image:alt" content="{{.Site}} invitation">
+  <meta name="twitter:card" content="summary_large_image">
+  {{if .Logo}}<link rel="icon" href="/assets/logo">{{end}}
   <link rel="stylesheet" href="/assets/style.css">
   <script defer blocking="render" src="/assets/app.js"></script>
 </head>
-<body>
+<body data-site="{{.Site}}" data-provider="{{.Provider}}" data-sign-in="{{.SignIn}}" data-library="{{.Library}}" data-tv="{{.TV}}" data-requests="{{.Requests}}">
 <main>
-  {{template "poster"}}
+  {{template "poster" .}}
   <article>
     <ol id="steps" aria-label="Setup progress" hidden>
       <li>Passkey</li><li>Jellyfin</li><li>TV</li><li>Seerr</li>
     </ol>
     <div id="label">Guest invitation</div>
-    <h1 tabindex="-1">You’re invited</h1>
-    <p id="body">Sign in to Pocket ID and Jellyfin to start watching. You can also connect a TV and request movies or shows through Seerr.</p>
+    <h1 tabindex="-1">{{.Title}}</h1>
+    <p id="body">{{.Welcome}}</p>
     <noscript>Turn on JavaScript and reload this page to open your invitation.</noscript>
     <div id="controls"></div>
     <p id="notice" role="status" aria-atomic="true"></p>

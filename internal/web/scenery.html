@@ -1,5 +1,6 @@
 {{define "poster"}}
 <header>
+  {{if .Background}}<img class="landscape" src="/assets/background" alt="">{{else}}
   <svg class="landscape" aria-hidden="true" viewBox="0 0 480 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="sky" x2="0" y2="1">
@@ -53,8 +54,9 @@
       <path d="M0 523l101 63 76 4 39 22 87-20 120-52 57-29v209H0z"/>
     </g>
   </svg>
+  {{end}}
   <div class="mast">
-  <div class="brand"><svg viewBox="0 0 42 36" aria-hidden="true"><path fill="#ffc782" d="M5 3h32q4 0 4 4v6a5 5 0 0 0 0 10v6q0 4-4 4H5q-4 0-4-4v-6a5 5 0 0 0 0-10V7q0-4 4-4"/><path d="M16 10v16l13-8z" fill="#211b44"/></svg>Admitarr</div>
+  <div class="brand">{{if .Logo}}<img src="/assets/logo" alt="">{{else}}<svg viewBox="0 0 42 36" aria-hidden="true"><path fill="#ffc782" d="M5 3h32q4 0 4 4v6a5 5 0 0 0 0 10v6q0 4-4 4H5q-4 0-4-4v-6a5 5 0 0 0 0-10V7q0-4 4-4"/><path d="M16 10v16l13-8z" fill="#211b44"/></svg>{{end}}<span>{{.Site}}</span></div>
   <label class="theme" title="Color theme">
     <select id="theme" aria-label="Color theme" autocomplete="off">
       <option value="system">System</option>

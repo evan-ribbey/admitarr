@@ -6,7 +6,9 @@ A guest should be able to open a text from their host, find something to watch a
 
 These are proposals for feedback. The order reflects the steps that block everything else. We’ll revisit it after watching first-time guests use the guide.
 
-## Next · Help guests reach their library
+## In progress · Help guests reach their library
+
+The 0.2.0 development build adds guided sign-in help, manual library confirmation and [custom guest wording, artwork and invitation previews](docs/BRANDING.md). The examples below describe the intended experience. Real-device checks with first-time guests are still pending.
 
 ### 1. Explain what will happen before opening another app
 

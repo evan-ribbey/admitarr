@@ -6,6 +6,7 @@ Create invitations, review progress and revoke wizard access in a browser. The d
 
 | To… | Choose… |
 | --- | --- |
+| Adjust guest wording, images and link previews | [Guest experience](BRANDING.md) · unreleased |
 | Guide an existing user | **New invitation → Existing account**. Check any required Jellyfin group membership in Pocket ID first. |
 | Add a new user | [Enable provisioning](#enable-provisioning), then choose **Create a new account**. |
 | See how far someone got | **Refresh**, search for their name or invitation ID and select the row. |

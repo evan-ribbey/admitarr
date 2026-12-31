@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/evan-ribbey/admitarr/internal/branding"
 	"github.com/evan-ribbey/admitarr/internal/jellyfin"
 	"github.com/evan-ribbey/admitarr/internal/pocket"
 	"github.com/evan-ribbey/admitarr/internal/store"
@@ -28,6 +29,7 @@ import (
 var assets embed.FS
 
 type Console struct {
+	Brand                       *branding.Manager
 	DB                          store.Store
 	Origin, Welcome, Key, Group string
 	Operator                    pocket.Client
@@ -162,6 +164,50 @@ func (c Console) Handler() (http.Handler, error) {
 			}
 		} else if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+c.Key)) != 1 {
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path == "/branding" || r.URL.Path == "/branding/save" {
+			select {
+			case busy <- struct{}{}:
+				defer func() { <-busy }()
+			default:
+				http.Error(w, "Dashboard busy. Try again.", 409)
+				return
+			}
+			if c.Brand == nil {
+				http.NotFound(w, r)
+				return
+			}
+			if r.URL.Path == "/branding/save" {
+				var in *struct {
+					Overrides *branding.Config
+					Revision  string
+				}
+				decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, branding.MaxRequest))
+				decoder.DisallowUnknownFields()
+				if decoder.Decode(&in) != nil || in == nil || in.Overrides == nil || decoder.Decode(new(any)) != io.EOF {
+					http.Error(w, "Check your text and image sizes.", 400)
+					return
+				}
+				switch err := c.Brand.Save(*in.Overrides, in.Revision); err {
+				case nil:
+				case branding.Invalid:
+					http.Error(w, "Use single-line text and PNG or JPEG images within the size limits.", 400)
+					return
+				case branding.Conflict:
+					http.Error(w, "Settings changed. Close and reopen the editor.", 409)
+					return
+				default:
+					http.Error(w, "Could not save. Check data directory permissions.", 500)
+					return
+				}
+			}
+			settings, err := c.Brand.Settings()
+			if err != nil {
+				http.Error(w, "Cannot read guest settings.", 500)
+				return
+			}
+			respond(w, settings)
 			return
 		}
 		var in *input

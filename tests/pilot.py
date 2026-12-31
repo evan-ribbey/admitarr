@@ -243,10 +243,33 @@ def run(tmp, stack):
     guest.goto(welcome + "/#incomplete")
     guest.get_by_text("Check your invitation link", exact=True).wait_for()
     assert "#" not in guest.url
+    panel.click("#customize")
+    panel.fill("#branding [name=Provider]", "Family Login")
+    panel.fill("#branding [name=Title]", "Family cinema")
+    panel.locator("#branding summary").filter(has_text="Logo").click()
+    panel.set_input_files("#branding input[name=Preview]", str(Path(__file__).resolve().parents[1] / "internal/web/assets/preview.jpg"))
+    panel.click("#branding button.primary")
+    panel.locator("#editor").wait_for(state="hidden")
     guest.goto(sample)
+    guest.get_by_text("Family cinema", exact=True).wait_for()
+    assert "Family Login" in guest.locator("#controls").inner_text()
+    assert "Family cinema" in guest.locator('meta[property="og:title"]').get_attribute("content")
     with guest.expect_response(welcome + "/api/redeem") as redemption:
         guest.get_by_text("Continue setup", exact=True).click()
     assert redemption.value.ok
+    guest.get_by_text("Use your Family Login account").wait_for()
+    assert "Pocket ID" not in guest.locator("body").inner_text()
+    assert r"\n" not in guest.locator("#body").inner_text()
+    guest.get_by_text("Next", exact=True).click()
+    guest.get_by_text("I see a password box", exact=True).click()
+    guest.get_by_text("Look for the “Family Login”").wait_for()
+    guest.get_by_text("Jellyfin says I don’t have access", exact=True).click()
+    guest.get_by_text("I signed in to Family Login").wait_for()
+    guest.get_by_text("Back", exact=True).click()
+    panel.click("#customize")
+    panel.click("#defaults")
+    panel.click("#branding button.primary")
+    panel.locator("#editor").wait_for(state="hidden")
     panel.click("#refresh")
     panel.locator(".row").filter(has_text="Shared host").filter(has_text="Started").click()
     panel.click("#revoke")
@@ -327,7 +350,7 @@ def run(tmp, stack):
     field = page.get_by_label("Code from your TV")
     field.fill("123")
     field.press("Enter")
-    text("Enter the six characters").wait_for()
+    text("Enter the six characters shown on your TV.", exact=True).wait_for()
     assert field.get_attribute("aria-invalid") == "true"
     assert "progress=2/4" in cli("list")
     for device, code in [("Android TV", "523147"), ("Roku", "159753")]:
@@ -374,6 +397,7 @@ def run(tmp, stack):
     original = cli("invite", "Returning", account["id"])
     page.goto(original)
     text("Continue setup", exact=True).click()
+    text("No passkey or sign-in code?", exact=True).click()
     text("Email me a login code").wait_for()
     assert any(c["name"] == "__Host-admitarr" and c["expires"] > 0 for c in ctx.cookies())
     text("Next", exact=True).click()
@@ -410,7 +434,7 @@ def run(tmp, stack):
     other.reload()
     other.get_by_text("Back", exact=True).wait_for()
     assert cli("list").count("progress=0/4") == 1
-    for label in ("Next", "Next", "Finish"):
+    for label in ("I see my library", "Next", "Finish"):
         other.get_by_text(label, exact=True).click()
     other.get_by_text("Enjoy the show").wait_for()
     other.get_by_text("Back", exact=True).click()

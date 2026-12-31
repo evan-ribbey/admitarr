@@ -26,6 +26,7 @@ async function lock() {
     $(id).replaceChildren();
   }
   $("dashboard").hidden = $("lock").hidden = true;
+  editor.close();
   modal.close();
   $("rows").replaceChildren();
   $("new").reset();
@@ -311,4 +312,93 @@ async function start() {
     $("loading").textContent = "Couldn’t open the dashboard. Check the admin URL and reload this page.";
   }
 }
+const editor = $("editor");
+const form = $("branding");
+const images = {Logo:"Logo", Background:"Background", Preview:"Link preview"};
+let draft;
+function sample() {
+  const value = name => form.elements[name].value.trim() || draft.Defaults[name];
+  $("sample-title").textContent = value("Title") + " · " + value("Site");
+  $("sample-body").textContent = value("Welcome");
+}
+function populate() {
+  for (const [name, fallback] of Object.entries(draft.Defaults)) {
+    const input = form.elements[name];
+    input.placeholder = fallback;
+    input.value = draft.Overrides[name] || "";
+  }
+  $("uploads").replaceChildren();
+  for (const [name, label] of Object.entries(images)) {
+    const row = node("label", label);
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/png,image/jpeg";
+    input.name = name;
+    const state = node("small", draft.Overrides[name] ? "Uploaded image" : "Using server default");
+    row.append(input, state);
+    $("uploads").append(row);
+    const remove = node("button", "Use default " + label.toLowerCase());
+    remove.type = "button";
+    remove.hidden = !draft.Overrides[name];
+    remove.onclick = () => {
+      input.value = "";
+      draft.Overrides[name] = null;
+      state.textContent = "Using server default";
+      remove.hidden = true;
+    };
+    input.onchange = () => {
+      if (input.files.length) {
+        state.textContent = "Ready to upload";
+        remove.hidden = false;
+      }
+    };
+    $("uploads").append(remove);
+  }
+  sample();
+}
+$("customize").onclick = () => run($("notice"), async () => {
+  draft = await api("branding");
+  populate();
+  $("brand-error").textContent = "";
+  editor.showModal();
+});
+editor.oncancel = e => { if (working) e.preventDefault(); };
+$("dismiss").onclick = () => editor.close();
+editor.onclose = () => {
+  draft = null;
+  form.reset();
+  $("uploads").replaceChildren();
+};
+form.oninput = sample;
+$("defaults").onclick = () => {
+  draft.Overrides = {};
+  populate();
+  $("brand-error").textContent = "Save to restore server defaults, or close to cancel.";
+};
+function readImage(file) {
+  if (file.size > 512 * 1024 || !file.size || !["image/png","image/jpeg"].includes(file.type))
+    throw Error("Choose a PNG or JPEG up to 512 KiB.");
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(Error("Could not read that image."));
+    reader.readAsDataURL(file);
+  });
+}
+form.onsubmit = event => {
+  event.preventDefault();
+  run($("brand-error"), async () => {
+    const current = draft;
+    const Overrides = {...current.Overrides};
+    for (const name of Object.keys(current.Defaults)) Overrides[name] = form.elements[name].value.trim();
+    for (const name of Object.keys(images)) {
+      const file = form.elements[name].files[0];
+      if (file) Overrides[name] = await readImage(file);
+      if (!key || current !== draft || !editor.open) return;
+    }
+    await api("branding/save", {Revision:current.Revision, Overrides});
+    editor.close();
+    $("stamp").textContent = "Saved. Guests see changes the next time they open setup.";
+  });
+};
 start();

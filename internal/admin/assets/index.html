@@ -39,7 +39,8 @@
   <p id="loading" role="status">Checking access…</p>
   <section id="dashboard" hidden>
     <div class="line title"><div><h1>Invitations</h1><small id="server"></small></div>
-    <button class="primary" id="create">＋ New invitation</button></div>
+    <div class="line actions"><button id="customize">Guest experience</button>
+    <button class="primary" id="create">＋ New invitation</button></div></div>
     <div id="filters" role="group" aria-label="Filter by status"></div>
     <div class="card">
       <div class="line tools">
@@ -56,6 +57,38 @@
     <p id="notice" role="status"></p>
   </section>
 </main>
+<dialog id="editor" aria-labelledby="editor-title">
+  <div class="line"><h2 id="editor-title">Guest experience</h2><button id="dismiss" aria-label="Close editor">×</button></div>
+  <p>These settings are public and apply to every invitation. Leave fields blank to use your server defaults.</p>
+  <form id="branding" autocomplete="off">
+    <fieldset>
+      <legend>Welcome screen</legend>
+      <label>Site name<input name="Site" maxlength="40"></label>
+      <label>Sign-in button name in Jellyfin<input name="Provider" maxlength="40"></label>
+      <small>Use the name guests see for Pocket ID.</small>
+      <label>Invitation title<input name="Title" maxlength="80"></label>
+      <label>Welcome message<input name="Welcome" maxlength="240"></label>
+      <small>Messages apps can show this title and message. Keep personal information out.</small>
+    </fieldset>
+    <details>
+      <summary>Notes for each step</summary>
+      <p>Give guests a short tip alongside the instructions. Never include private links, codes or credentials.</p>
+      <label>Passkey<input name="SignIn" maxlength="240"></label>
+      <label>Jellyfin<input name="Library" maxlength="240"></label>
+      <label>TV pairing<input name="TV" maxlength="240"></label>
+      <label>Requests<input name="Requests" maxlength="240"></label>
+    </details>
+    <details>
+      <summary>Logo, background and link preview</summary>
+      <p>Use PNG or JPEG files up to 512 KiB and 2.4 megapixels each, with neither side over 2400 pixels. Use a square logo and a wide preview (1200 × 630). The background also serves as the preview unless you supply a separate image.</p>
+      <div id="uploads"></div>
+    </details>
+    <div class="sample"><small>Sample link preview</small><strong id="sample-title"></strong><span id="sample-body"></span></div>
+    <p id="brand-error" role="alert"></p>
+    <button class="primary">Save guest settings</button>
+    <button type="button" id="defaults">Clear overrides</button>
+  </form>
+</dialog>
 <dialog id="modal" aria-labelledby="heading">
   <div class="line"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div>
   <form id="new" autocomplete="off">

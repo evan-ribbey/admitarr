@@ -1,10 +1,12 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
 	"errors"
+	"github.com/evan-ribbey/admitarr/internal/branding"
 	"github.com/evan-ribbey/admitarr/internal/jellyfin"
 	"github.com/evan-ribbey/admitarr/internal/pocket"
 	"github.com/evan-ribbey/admitarr/internal/store"
@@ -24,6 +26,7 @@ var assets embed.FS
 const cookie = "__Host-admitarr"
 
 type App struct {
+	Brand                   *branding.Manager
 	SeerrBridge             bool
 	Observer                *jellyfin.Client
 	DB                      store.Store
@@ -32,14 +35,53 @@ type App struct {
 }
 
 func (a App) Handler() http.Handler {
+	if a.Brand == nil {
+		var err error
+		a.Brand, err = branding.New(string(a.DB), func(string) string { return "" })
+		if err != nil {
+			panic(err)
+		}
+	}
 	page := template.Must(template.Must(template.ParseFS(assets, "assets/index.html")).Parse(scenery))
 	limits := newLimits()
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		page.Execute(w, nil)
+		c := a.Brand.Guest()
+		page.Execute(w, struct {
+			branding.Config
+			Origin string
+		}{c, a.Origin})
 	})
+	fallback, err := assets.ReadFile("assets/preview.jpg")
+	if err != nil {
+		panic(err)
+	}
+	for _, name := range []string{"logo", "background", "preview"} {
+		m.HandleFunc("GET /assets/"+name, func(w http.ResponseWriter, r *http.Request) {
+			c := a.Brand.Guest()
+			data := c.Background
+			switch name {
+			case "logo":
+				data = c.Logo
+			case "preview":
+				if len(c.Preview) > 0 {
+					data = c.Preview
+				}
+				if len(data) == 0 {
+					data = fallback
+				}
+			}
+			mime := http.DetectContentType(data)
+			if mime != "image/png" && mime != "image/jpeg" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", mime)
+			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+		})
+	}
 	m.HandleFunc("GET /assets/app.js", theme.Asset(assets, "assets/app.js"))
 	m.HandleFunc("GET /assets/style.css", theme.Asset(assets, "assets/style.css"))
 	if a.SeerrBridge {

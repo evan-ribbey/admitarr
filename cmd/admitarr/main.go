@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/evan-ribbey/admitarr"
 	"github.com/evan-ribbey/admitarr/internal/admin"
+	"github.com/evan-ribbey/admitarr/internal/branding"
 	"github.com/evan-ribbey/admitarr/internal/jellyfin"
 	"github.com/evan-ribbey/admitarr/internal/pocket"
 	"github.com/evan-ribbey/admitarr/internal/store"
@@ -226,7 +227,9 @@ func main() {
 		if len(args) != 0 {
 			usage()
 		}
-		c := admin.Console{
+		brand, err := branding.New(dir, env)
+		must(err)
+		c := admin.Console{Brand: brand,
 			DB: db, Origin: adminOrigin(), Welcome: origin("URL"), Version: version,
 			Group: env("POCKET_GROUP_ID"), BasePath: env("ADMIN_BASE_PATH"),
 		}
@@ -251,7 +254,9 @@ func main() {
 		distinct(seerr, welcome, jf)
 		serve(":8485", web.Bridge(welcome, jf, seerr))
 	case "serve", "doctor":
-		a := web.App{DB: db, Origin: origin("URL"), Jellyfin: origin("JELLYFIN"), Seerr: origin("SEERR")}
+		brand, err := branding.New(dir, env)
+		must(err)
+		a := web.App{Brand: brand, DB: db, Origin: origin("URL"), Jellyfin: origin("JELLYFIN"), Seerr: origin("SEERR")}
 		a.SeerrBridge = enabled("SEERR_BRIDGE")
 		a.Pocket = pocketClient("POCKET_KEY_FILE")
 		distinct(a.Origin, a.Jellyfin, a.Seerr, a.Pocket.Origin)

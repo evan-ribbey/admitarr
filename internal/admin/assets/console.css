@@ -78,3 +78,13 @@ dialog .primary,#signin,#login button,#revoke{width:100%;margin-top:16px}
   .pill{justify-self:end}
   .row time{text-align:right}
 }
+.actions{flex-wrap:wrap}
+#editor{max-width:560px;width:min(94%,560px);max-height:90vh;max-height:90svh}
+#editor fieldset{min-width:0;border:0;padding:0;margin:0}
+#editor legend,#editor summary{font-weight:700}
+#editor details{border-top:1px solid var(--line);padding:14px 0}
+#editor summary{line-height:1.45;padding:6px 0}
+#editor input[type=file]{overflow:hidden;text-overflow:ellipsis}
+#editor .sample{display:grid;gap:4px;padding:14px;background:var(--raised);border-radius:12px;overflow-wrap:anywhere}
+#editor .sample span{color:var(--muted)}
+#defaults{margin-top:10px;width:100%}

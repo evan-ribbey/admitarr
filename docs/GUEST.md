@@ -1,5 +1,7 @@
 # Set up your devices
 
+If your host uses another name for Pocket ID, look for that name when you sign in. If a message opens a small browser inside the app, open the original link in your usual browser before continuing.
+
 Open the private invitation on your phone or computer in your usual browser. Choose **Continue setup** and keep that tab open while you switch apps. On a shared device, check which account is signed in before approving anything.
 
 ![Guest setup on a phone, from passkey to TV pairing and completion](assets/guest-setup.jpg)
@@ -12,11 +14,13 @@ The guide may advance automatically. Use **Next** when you’re ready or **Back*
 - **New account?** Choose **Set up Pocket ID**, then **Sign in**. Leave the Pocket ID tab open until you’ve saved your passkey.
 - **Existing account without a passkey?** Choose **Open Pocket ID**. Under **Other ways to sign in**, choose **Email me a login code** if available. Enter the code in Pocket ID. If email is unavailable or no code arrives, ask your host for help.
 
+A passkey lets you sign in without a password. Your device might ask for your face, fingerprint or screen lock. Only enter your PIN in your device’s own prompt. If you cancel, return to the original sign-in tab and try again.
+
 Once signed in, choose **Add passkey** and follow your device’s prompts. Return to the setup tab.
 
 ## 2. Open Jellyfin
 
-Choose **Open Jellyfin**, select Pocket ID and sign in with your passkey. When you see your library, return to setup. Choose **Next** if the guide is still waiting.
+Choose **Open Jellyfin**, select Pocket ID and sign in with your passkey. When you see your library, return to setup. If the guide is still waiting, choose **I see my library** or **Next**, depending on your version. If you see a password box, look for the sign-in button with the name your host gave you. Use **Back** if you need help signing in.
 
 If Pocket ID works but Jellyfin denies access, ask your host to check your Jellyfin group membership.
 

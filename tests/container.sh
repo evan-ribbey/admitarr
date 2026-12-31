@@ -15,6 +15,39 @@ image=${1:-admitarr:test}
         all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and
             (has("build") | not) and .environment.ADMITARR_URL == "https://welcome.example.com" and
             any(.volumes[]; .target == "/data" and .source == (env.PWD + "/data")))' >/dev/null
+    # Exercise the actual optional binds without starting listeners or contacting upstreams.
+    mkdir data secrets
+    touch secrets/admin
+    export TEST_IMAGE="$image"
+    cat >compose.override.yaml <<'YAML'
+services:
+  admitarr:
+    image: ${TEST_IMAGE}
+  admitarr-admin:
+    image: ${TEST_IMAGE}
+YAML
+    for service in admitarr admitarr-admin; do
+        docker compose run --rm --no-deps --pull never "$service" version
+    done
+    cat >>.env <<'ENV'
+
+ADMITARR_TAILSCALE_FILE=./secrets/observer
+ADMITARR_JELLYFIN_API=https://relay.example.ts.net:8443
+ADMITARR_JELLYFIN_TAILSCALE_IP=100.90.80.70
+ADMITARR_JELLYFIN_PROVIDER=home
+ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator
+ADMITARR_POCKET_GROUP_ID=10000000-0000-0000-0000-000000000001
+ENV
+    for service in admitarr admitarr-admin; do
+        if docker compose run --rm --no-deps --pull never "$service" version 2>/dev/null; then
+            echo "Missing credential accepted for $service" >&2
+            exit 1
+        fi
+    done
+    touch secrets/observer secrets/operator
+    for service in admitarr admitarr-admin; do
+        docker compose run --rm --no-deps --pull never "$service" version
+    done
 )
 export ADMITARR_POCKET_GROUP_ID=10000000-0000-0000-0000-000000000001
 docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.yaml -f examples/bridge/compose.provision.yaml \
@@ -42,13 +75,47 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
         $admin.healthcheck.test == ["CMD","/admitarr","admin-healthcheck"] and
         $admin.network_mode == "host" and $admin.read_only and $admin.user == "65532:65532" and
         ($admin.ports // [] | length == 0) and
-        ($admin.environment | keys == ["ADMITARR_ADMIN_BASE_PATH","ADMITARR_ADMIN_KEY_FILE","ADMITARR_ADMIN_OIDC_CLIENT_ID","ADMITARR_ADMIN_OIDC_GROUP","ADMITARR_ADMIN_OIDC_SECRET_FILE","ADMITARR_ADMIN_ORIGIN","ADMITARR_POCKET","ADMITARR_URL"]) and
-        ($admin.volumes | length == 2) and
+        ($admin.environment | keys == ["ADMITARR_ADMIN_BASE_PATH","ADMITARR_ADMIN_KEY_FILE","ADMITARR_ADMIN_OIDC_CLIENT_ID","ADMITARR_ADMIN_OIDC_GROUP","ADMITARR_ADMIN_OIDC_SECRET_FILE","ADMITARR_ADMIN_ORIGIN","ADMITARR_OPERATOR_KEY_FILE","ADMITARR_POCKET","ADMITARR_POCKET_GROUP_ID","ADMITARR_URL"]) and
+        ($admin.volumes | length == 3) and
+        $admin.environment.ADMITARR_OPERATOR_KEY_FILE == "" and $admin.environment.ADMITARR_POCKET_GROUP_ID == "" and
+        any($admin.volumes[]; .target == "/run/secrets/operator" and .source == "/dev/null" and .read_only) and
         any($admin.volumes[]; .target == "/data" and .source == (env.PWD + "/data")) and
         any($admin.volumes[]; .target == "/run/secrets/admin" and .read_only and .source == (env.PWD + "/secrets/admin"))) and
-    (.services.admitarr.volumes | length == 1) and
+    (.services.admitarr.volumes | length == 2) and
+    (.services.admitarr.environment | .ADMITARR_JELLYFIN_ROUTE == "" and .ADMITARR_JELLYFIN_KEY_FILE == "" and .ADMITARR_JELLYFIN_API == "") and
+    any(.services.admitarr.volumes[]; .target == "/run/secrets/jellyfin" and .source == "/dev/null" and .read_only) and
     all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and (has("build") | not)) and
-    (.services.admitarr.volumes[0].source == (env.PWD + "/data"))' >/dev/null
+    any(.services.admitarr.volumes[]; .source == (env.PWD + "/data"))' >/dev/null
+# The default host file supports both features independently, without overlays.
+(
+    export ADMITARR_TAILSCALE_FILE=./secrets/observer
+    "${host[@]}" config --format json | jq -e '
+        .services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "" and
+        (.services.admitarr.environment | .ADMITARR_JELLYFIN_ROUTE == "tailscale" and
+         .ADMITARR_JELLYFIN_API == env.ADMITARR_JELLYFIN_API and
+         .ADMITARR_JELLYFIN_PROVIDER == env.ADMITARR_JELLYFIN_PROVIDER and
+         .ADMITARR_JELLYFIN_TAILSCALE_IP == env.ADMITARR_JELLYFIN_TAILSCALE_IP and
+         .ADMITARR_JELLYFIN_KEY_FILE == "/run/secrets/jellyfin")' >/dev/null
+    export ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator
+    "${host[@]}" config --format json | jq -e '
+        (.services["admitarr-admin"] as $a |
+            $a.environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator" and
+            $a.environment.ADMITARR_POCKET_GROUP_ID == env.ADMITARR_POCKET_GROUP_ID and
+            any($a.volumes[]; .target == "/run/secrets/operator" and .source == (env.PWD + "/secrets/operator") and .read_only) and
+            all($a.volumes[]; .target != "/run/secrets/jellyfin")) and
+        any(.services.admitarr.volumes[]; .target == "/run/secrets/jellyfin" and .source == (env.PWD + "/secrets/observer") and .read_only) and
+        all(.services.admitarr.volumes[]; .target != "/run/secrets/operator")' >/dev/null
+    for missing in ADMITARR_JELLYFIN_API ADMITARR_JELLYFIN_PROVIDER ADMITARR_JELLYFIN_TAILSCALE_IP ADMITARR_POCKET_GROUP_ID; do
+        if env "$missing=" "${host[@]}" config --quiet 2>/dev/null; then
+            echo "Accepted missing $missing" >&2
+            exit 1
+        fi
+    done
+    unset ADMITARR_TAILSCALE_FILE
+    "${host[@]}" config --format json | jq -e '
+        .services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator" and
+        .services.admitarr.environment.ADMITARR_JELLYFIN_KEY_FILE == ""' >/dev/null
+)
 "${host[@]}" -f examples/compose.tailscale.yaml --profile seerr --profile operator config --format json | jq -e '
     (.services | length == 4) and
     all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and (has("build") | not)) and
@@ -67,7 +134,7 @@ ADMITARR_ADMIN_OIDC_CLIENT_ID=console ADMITARR_ADMIN_OIDC_GROUP=admins ADMITARR_
         $admin.environment.ADMITARR_ADMIN_BASE_PATH == "/admin" and
         all($admin.volumes[]; .target != "/run/secrets/admin") and
         any($admin.volumes[]; .target == "/run/secrets/admin-oidc" and .read_only and .source == (env.PWD + "/secrets/admin-oidc"))) and
-    all(.services.admitarr.volumes[]; .target == "/data")' >/dev/null
+    all(.services.admitarr.volumes[]; .target == "/data" or .source == "/dev/null")' >/dev/null
 admin=(docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.release.yaml -f examples/compose.admin.yaml)
 "${admin[@]}" config --format json | jq -e '
     .services["admitarr-admin"] |
@@ -78,7 +145,7 @@ admin=(docker compose --project-directory . --env-file .env.example -f examples/
     all(.volumes[]; .target != "/run/secrets/operator")' >/dev/null
 "${host[@]}" -f examples/compose.admin-provision.yaml config --format json | jq -e '
     (.services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator") and
-    all(.services.admitarr.volumes[]; .target == "/data")' >/dev/null
+    all(.services.admitarr.volumes[]; .target == "/data" or .source == "/dev/null")' >/dev/null
 for base in compose.yaml compose.release.yaml; do
     stack=(docker compose --project-directory . --env-file .env.example -f "examples/bridge/$base" -f examples/compose.tailscale.yaml)
     "${stack[@]}" config --format json | jq -e '

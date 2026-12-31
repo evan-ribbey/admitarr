@@ -2,7 +2,7 @@
 
 # Make invitations feel familiar
 
-**In development for 0.2.0.** These settings require a build from `main`. The v0.1.0 image ignores them. To test in a separate checkout, follow the [setup guide](../README.md), copy `examples/compose.yaml` to `compose.yaml` at the repository root and replace the image line under `x-runtime` with `build: .`. Start with `docker compose up -d --build --wait` using disposable data and test accounts.
+**Available in v0.2.0-rc.1.** Follow the [RC1 upgrade guide](RELEASE.md#testing-rc1) to try these settings. The v0.1.0 image ignores them.
 
 ## Use the dashboard
 

@@ -1,15 +1,21 @@
 # Changelog
 
-## Unreleased
+## v0.2.0-rc.1
 
-- Publish protected public candidates as prereleases. Only stable releases move the stable image aliases.
-- End all dashboard OIDC sessions and pending sign-ins. Record admin events without guest details or tokens.
-- Default new-account invitations to four hours and prune expired invitations daily. Set `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup.
-- Revalidate persisted branding and mount it read-only for guests. [Prepare the directory before upgrading](docs/BRANDING.md#upgrading-an-existing-stack).
+First public release candidate for guided onboarding. Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.1` to test it. The stable `latest` channel stays on v0.1.0.
 
-- Explain passkeys, browser handoffs and common Jellyfin sign-in problems. Guests can confirm when they see their library.
-- Customize the wizard name, sign-in provider, welcome text, step notes and artwork in the dashboard or environment.
-- Supply a public link preview without revealing guest details or accepting invitations.
+### Guest setup
+
+- Explain passkeys, switching apps and common Jellyfin sign-in problems. Guests can confirm when they see their library.
+- Customize the sign-in name, welcome text, step notes and artwork through **Guest experience** or environment variables.
+- Show a shared invitation preview without including guest details or accepting the invitation.
+
+### Administration and upgrade
+
+- End all Admitarr dashboard sessions and pending OIDC sign-ins. Record administrative events without guest details or tokens.
+- New-account invitations now default to four hours. Existing invitations retain their original deadlines.
+- Expired records are pruned daily by default. Set `ADMITARR_PRUNE_INTERVAL=0` to keep manual cleanup.
+- Back up your stack, create `data/branding` for UID 65532 and mount it read-only in the wizard. Keep your existing URLs, secrets and proxy settings. See the [RC1 upgrade guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.1/docs/RELEASE.md#testing-rc1).
 
 ## v0.1.0
 

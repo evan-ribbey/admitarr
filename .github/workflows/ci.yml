@@ -81,20 +81,3 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           govulncheck ./...
           GOOS=windows GOARCH=amd64 govulncheck ./cmd/admitarr-relay
-
-  initial-tag:
-    if: >-
-      github.event_name == 'push' && github.repository_id == '1519727456' &&
-      github.actor == 'evan-ribbey' && github.ref == 'refs/heads/main' &&
-      github.event.before == '35f39c360f15416d46dfa0f66d160bffd60fd20c' && vars.ADMITARR_PUBLIC_VERSION == 'v0.1.0'
-    needs: [test, browser, security]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Tag the verified launch commit for manual release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
-          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.0 -f sha="$GITHUB_SHA"

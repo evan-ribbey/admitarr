@@ -1,0 +1,54 @@
+name: Tag release candidate
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tag:
+    if: >-
+      github.repository == 'evan-ribbey/admitarr' && !github.event.repository.private &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      contains(vars.ADMITARR_PUBLIC_VERSION, '-rc.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Tag only the approved candidate at the current protected main commit
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ vars.ADMITARR_PUBLIC_VERSION }}
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          [[ $(gh api "$repo/contents/VERSION?ref=$GITHUB_SHA" --jq .content | base64 -d) == "$VERSION" ]]
+          gh api -X POST "$repo/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" --silent
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  dispatch:
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # Tags made with GITHUB_TOKEN do not automatically start a push workflow.
+      - name: Run the release checks on the new tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo/git/ref/tags/$VERSION" --jq .object.sha) == "$GITHUB_SHA" ]]
+          gh api -X POST "$repo/actions/workflows/release.yml/dispatches" -f ref="$VERSION"

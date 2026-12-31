@@ -44,7 +44,23 @@ ENV
             exit 1
         fi
     done
-    touch secrets/observer secrets/operator
+    printf '%064d' 1 >secrets/admin
+    echo fixture >secrets/observer
+    echo fixture >secrets/operator
+    chmod 644 secrets/*
+    for missing in ADMITARR_JELLYFIN_API ADMITARR_JELLYFIN_PROVIDER ADMITARR_JELLYFIN_TAILSCALE_IP ADMITARR_POCKET_GROUP_ID; do
+        service=admitarr
+        expected=$missing
+        if [[ $missing == ADMITARR_POCKET_GROUP_ID ]]; then
+            service=admitarr-admin
+            expected="check operator group"
+        fi
+        if env "$missing=" docker compose run --rm --no-deps --pull never "$service" >output 2>&1; then
+            echo "Accepted missing $missing" >&2
+            exit 1
+        fi
+        grep -Fq "$expected" output || { cat output; exit 1; }
+    done
     for service in admitarr admitarr-admin; do
         docker compose run --rm --no-deps --pull never "$service" version
     done
@@ -105,12 +121,6 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
             all($a.volumes[]; .target != "/run/secrets/jellyfin")) and
         any(.services.admitarr.volumes[]; .target == "/run/secrets/jellyfin" and .source == (env.PWD + "/secrets/observer") and .read_only) and
         all(.services.admitarr.volumes[]; .target != "/run/secrets/operator")' >/dev/null
-    for missing in ADMITARR_JELLYFIN_API ADMITARR_JELLYFIN_PROVIDER ADMITARR_JELLYFIN_TAILSCALE_IP ADMITARR_POCKET_GROUP_ID; do
-        if env "$missing=" "${host[@]}" config --quiet 2>/dev/null; then
-            echo "Accepted missing $missing" >&2
-            exit 1
-        fi
-    done
     unset ADMITARR_TAILSCALE_FILE
     "${host[@]}" config --format json | jq -e '
         .services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator" and

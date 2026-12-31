@@ -62,7 +62,7 @@ ADMITARR_JELLYFIN_PROVIDER=pocket-id
 
 ### Select the Compose files
 
-With the default host file, add this line to `.env` to enable the pinned route. Keep the credential itself in the file. Compose requires all three observer settings above when this path is set.
+With the default host file, add this line to `.env` to enable the pinned route. Keep the credential itself in the file. With this path set, the wizard checks all three observer settings at startup.
 
 ```dotenv
 ADMITARR_TAILSCALE_FILE=./secrets/observer

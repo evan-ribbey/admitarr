@@ -18,8 +18,15 @@ policy() {
     [[ $(git rev-parse HEAD) == "$revision" ]]
     case "$channel" in
         private) [[ $GITHUB_REF == refs/heads/main && $version == *-rc.* ]] ;;
-        public) [[ $GITHUB_REF == "refs/tags/$version" && $version != *-rc.* &&
-                   ${PUBLIC_VERSION:-} == "$version" && ${GITHUB_REF_PROTECTED:-} == true ]] ;;
+        public)
+            [[ $version != *-rc.* && ${PUBLIC_VERSION:-} == "$version" ]]
+            if [[ $GITHUB_REF == refs/heads/main ]]; then
+                [[ $version == v0.1.0 && ${GITHUB_REPOSITORY_ID:-} == 1519727456 &&
+                   $GITHUB_ACTOR == evan-ribbey && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
+                   ${LAUNCH_SHA:-} == "$revision" ]]
+            else
+                [[ $GITHUB_REF == "refs/tags/$version" && ${GITHUB_REF_PROTECTED:-} == true ]]
+            fi ;;
         *) return 1 ;;
     esac
 }

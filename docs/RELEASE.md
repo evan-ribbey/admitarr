@@ -128,7 +128,9 @@ For an RC8 deployment, clone this repository into a separate directory. Preserve
 
 ## Publish
 
-**Public launch is disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact stable version. Push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
+The initial v0.1.0 release uses a maintainer-only manual run on main with both the exact commit (`ADMITARR_LAUNCH_SHA`) and version approved in repository variables. GitHub creates the tag at that commit after native checks and attestations. Clear both variables after launch.
+
+**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact stable version. Push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
 
 | Tag | Purpose |
 | --- | --- |

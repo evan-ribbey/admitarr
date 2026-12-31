@@ -39,7 +39,7 @@ Keep the output private. Remove personal details, identifiers, credentials and l
 | Access denied or a callback error | Compare the exact [Pocket ID callback](ADMIN.md#pocket-id-sign-in), group name, client settings and consent for the groups scope. |
 | Key form appears instead of Pocket ID | Confirm the running admin service receives the OIDC client ID. Compare the local Compose service with the [current example](../examples/compose.yaml), then recreate it. |
 | Dashboard unreachable from a Docker proxy | The dashboard binds to host loopback. Use a host proxy or [SSH forwarding](ADMIN.md#open-the-dashboard). |
-| New-account option unavailable | Check the [admin provisioning overlay](ADMIN.md#enable-provisioning) and non-admin group UUID. A guest reader key cannot create users. |
+| New-account option unavailable | Check the [admin provisioning settings](ADMIN.md#enable-provisioning) and non-admin group UUID. A guest reader key cannot create users. |
 | Theme resets after reloading | Check local storage permissions. [Theme choices](README.md#appearance) are local to each browser and origin. |
 
 ## The guest is stuck

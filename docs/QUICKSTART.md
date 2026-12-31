@@ -104,6 +104,8 @@ Check progress privately with `docker compose exec admitarr /admitarr list`.
 
 ## Add automation when ready
 
+The default host file includes [Tailscale observation](NETWORKING.md#configure-the-vps) and [dashboard provisioning](ADMIN.md#enable-provisioning). Set the corresponding file paths and required values in `.env`, then run `docker compose up -d --wait`. Leave `COMPOSE_FILE` unset for this layout.
+
 - [Create accounts and check passkeys](PROVISION.md)
 - [Detect Jellyfin sign-in](JELLYFIN.md) or [use a private observer on Tailscale](NETWORKING.md)
 - [Pair TVs](TV.md) and [enable Seerr sign-in](SEERR.md)

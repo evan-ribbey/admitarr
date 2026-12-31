@@ -54,4 +54,4 @@ Buckets can be shared. Up to 16 API requests run concurrently. Rate and concurre
 
 ## Private Jellyfin observation
 
-The [Tailscale overlay](docs/NETWORKING.md) pins the observer destination. Restrict egress and tailnet permissions separately. The relay exposes only three reads, but its responses still contain sensitive user, device, session and sign-in data. Keep it off public tunnels. Review existing public Jellyfin routes separately.
+The [Tailscale configuration](docs/NETWORKING.md) pins the observer destination. Restrict egress and tailnet permissions separately. The relay exposes only three reads, but its responses still contain sensitive user, device, session and sign-in data. Keep it off public tunnels. Review existing public Jellyfin routes separately.

@@ -15,6 +15,15 @@ Follow the [two-file quick start](../docs/QUICKSTART.md) for a prebuilt installa
 
 Both the host base and the dashboard overlay support a [dedicated host or shared `/admin` path](../docs/ADMIN.md#dashboard-url). Both the host and bridge release bases include optional operator and Seerr profiles.
 
+## Switch from host overlays
+
+If you use the default host network, both options are built in. For a new stack, set the paths in [the example environment file](../.env.example) and leave `COMPOSE_FILE` unset. For an existing stack, keep your local settings and credentials.
+
+1. Back up the local files. Compare your `compose.yaml` with the [current host file](compose.yaml). Merge the optional binds and environment entries for the wizard and admin service. Preserve other customizations and remove duplicate mounts targeting the same paths.
+2. For [Tailscale](../docs/NETWORKING.md#configure-the-vps), set `ADMITARR_TAILSCALE_FILE=./secrets/observer`. Keep the private API URL, peer IP and provider ID. For [dashboard provisioning](../docs/ADMIN.md#enable-provisioning), set `ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator` and keep the guest group UUID.
+3. Remove the corresponding overlay entries from `COMPOSE_FILE`, command-line flags and Komodo. Unset `COMPOSE_FILE` if only the base remains. A legacy overlay can keep a feature enabled even when the new file setting is empty.
+4. Run `docker compose config --quiet` and `docker compose up -d --wait`. For Tailscale, confirm `docker compose exec -T admitarr /admitarr doctor` reports a pinned Tailscale IP. For provisioning, check for **Create a new account** in the dashboard.
+
 ## Optional overlays
 
 For a standalone installation, download only the overlays you need. Keep their relative paths so the examples in this guide work. For example, to add the optional dashboard to a bridge deployment, run this in the stack directory.
@@ -29,8 +38,8 @@ Set `COMPOSE_FILE` in `.env` only if combining files. Start with your local `com
 | File | Compatible base | Purpose |
 | --- | --- | --- |
 | [compose.admin.yaml](compose.admin.yaml) | GHCR bases without a dashboard | Add a Linux host-loopback dashboard on the same image |
-| [compose.admin-provision.yaml](compose.admin-provision.yaml) | Any stack with admitarr-admin | Allow new Pocket ID accounts from the console |
-| [compose.tailscale.yaml](compose.tailscale.yaml) | Any | Pin outbound Jellyfin observation to a private peer |
+| [compose.admin-provision.yaml](compose.admin-provision.yaml) | Bridge or older host with admitarr-admin | Allow new Pocket ID accounts from the console |
+| [compose.tailscale.yaml](compose.tailscale.yaml) | Bridge or older host | Pin outbound Jellyfin observation to a private peer |
 | [bridge/compose.host.yaml](bridge/compose.host.yaml) | Bridge only | Publish the wizard on host loopback while retaining bridge isolation |
 | [bridge/compose.provision.yaml](bridge/compose.provision.yaml) | Bridge source only | Add the one-shot Pocket ID operator |
 | [bridge/compose.seerr.yaml](bridge/compose.seerr.yaml) | Bridge source only | Add the Seerr helper and enable it in the wizard |

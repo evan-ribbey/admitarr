@@ -122,7 +122,19 @@ For any HTTPS layout, preserve the external Host including port, Origin, cookies
 
 ## Enable provisioning
 
-The dashboard can guide existing users without a Pocket ID API key. To create accounts, [prepare the operator credential and guest group](PROVISION.md#prepare-the-credentials). Append `examples/compose.admin-provision.yaml` **after** the existing [Compose files](../examples/README.md#optional-overlays). For a two-file installation, run this in your stack directory to download the overlay.
+The dashboard can guide existing users without a Pocket ID API key. To create accounts, [prepare the operator credential and guest group](PROVISION.md#prepare-the-credentials). With the default host file, put the write key in `./secrets/operator`, readable by UID 65532. Set these two values in `.env`, replacing the example UUID with the non-admin guest group. This group is separate from the group allowed to use the dashboard.
+
+```dotenv
+ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator
+ADMITARR_POCKET_GROUP_ID=10000000-0000-0000-0000-000000000001
+```
+
+The file path enables dashboard provisioning. The group UUID alone still supports CLI-only use.
+
+<details>
+<summary>Bridge or older host file with a dashboard</summary>
+
+Use the overlay instead of the new file setting. Download it into your stack directory if needed.
 
 ```sh
 mkdir -p examples
@@ -135,7 +147,9 @@ For a single base file, add this to `.env`. If you already use overlays, append 
 COMPOSE_FILE=compose.yaml:examples/compose.admin-provision.yaml
 ```
 
-Run `docker compose config --quiet`, then `docker compose up -d admitarr-admin`. This keeps the operator credential mounted while the dashboard runs. Every dashboard admin can create users in the configured group. Remove the overlay and recreate the admin service to disable this option. For shorter exposure, use the [one-shot operator](PROVISION.md#generate-an-invitation).
+</details>
+
+Run `docker compose config --quiet`, then `docker compose up -d --wait admitarr-admin`. This keeps the operator credential mounted while the dashboard runs. Every dashboard admin can create users in the configured group. To disable it, clear `ADMITARR_ADMIN_PROVISION_FILE` (or remove the legacy overlay) and recreate the dashboard. For shorter exposure, use the [one-shot operator](PROVISION.md#generate-an-invitation).
 
 ## Recovery and limits
 

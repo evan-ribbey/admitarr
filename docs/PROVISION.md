@@ -16,7 +16,7 @@ Copy the link when it appears and send it privately. Admitarr shows it only once
 - **Existing account** — Add the user to the required group in Pocket ID before sending the link. `invite` never checks or changes membership. Passing a Pocket ID UUID enables the optional passkey check only. Setting `ADMITARR_POCKET_GROUP_ID` does not grant access to existing users.
 - **New account** — `provision` requires a group UUID, assigns it during creation and verifies the returned group before requesting a login code. Choose a non-admin group allowed by your Jellyfin policy. Never use provisioning to repair an existing account.
 
-For browser-based management, see the [admin console](ADMIN.md). Its optional provisioning overlay uses the same operator file and group.
+For browser-based management, see the [admin console](ADMIN.md). Its optional provisioning feature uses the same operator file and group.
 
 ## Prepare the credentials
 

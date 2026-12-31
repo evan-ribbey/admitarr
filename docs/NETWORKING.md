@@ -62,6 +62,19 @@ ADMITARR_JELLYFIN_PROVIDER=pocket-id
 
 ### Select the Compose files
 
+With the default host file, add this line to `.env` to enable the pinned route. Keep the credential itself in the file. Compose requires all three observer settings above when this path is set.
+
+```dotenv
+ADMITARR_TAILSCALE_FILE=./secrets/observer
+```
+
+The host must already have a route to the peer over Tailscale. This setting does not install Tailscale or change public ingress.
+
+<details>
+<summary>Bridge or older host file</summary>
+
+Use the overlay instead of the new file setting.
+
 For a two-file installation, run this in your stack directory to download the overlay.
 
 ```sh
@@ -76,6 +89,8 @@ COMPOSE_FILE=compose.yaml:examples/compose.tailscale.yaml
 ```
 
 For one self-contained file, merge the [observer settings](../examples/compose.tailscale.yaml) into the existing wizard service instead and leave `COMPOSE_FILE` unset. Preserve `./data:/data` and the other environment entries. Remove any old key mount targeting `/run/secrets/jellyfin`. Keep the same project and data directory in Komodo.
+
+</details>
 
 ### Start and check
 
@@ -95,7 +110,7 @@ Expect **pinned Tailscale IP (no DNS fallback)** and three readable APIs. Run th
 <summary>Source build or native wizard</summary>
 
 - For a source build, add `--build` to the startup command.
-- A native wizard needs `ADMITARR_JELLYFIN_ROUTE=tailscale` and `ADMITARR_JELLYFIN_KEY_FILE` pointing to the observer credential. Export the other settings above as well. The Compose overlay supplies these settings for containers.
+- A native wizard needs `ADMITARR_JELLYFIN_ROUTE=tailscale` and `ADMITARR_JELLYFIN_KEY_FILE` pointing to the observer credential. Export the other settings above as well. The host template or bridge overlay supplies these settings for containers.
 
 </details>
 
@@ -152,6 +167,6 @@ Check that `/admin`, `/admin/` and `/admin/oidc/callback` reach the console. Req
 
 The dialer accepts addresses in `100.64.0.0/10` or `fd7a:115c:a1e0::/48`. It bypasses DNS and proxy variables and refuses redirects. IP pinning cannot prove which interface carries traffic. Enforce egress rules on the host. For an RFC1918 destination behind a subnet router, use a direct private HTTPS origin and OS routing.
 
-**Returning to guided mode** — Remove the observer overlay or merged observer settings and all Jellyfin key settings together. Removing the route alone could restore direct mode. Recreate the wizard. If retiring the relay, remove only its dedicated Serve mapping and revoke both credentials.
+**Returning to guided mode** — Clear `ADMITARR_TAILSCALE_FILE` in the default host setup. For a legacy layout, remove the observer overlay or merged observer settings and all Jellyfin key settings together. Removing the route alone could restore direct mode. Recreate the wizard. If retiring the relay, remove only its dedicated Serve mapping and revoke both credentials.
 
 [Troubleshoot the observer](FAQ.md#the-private-observer-is-offline)

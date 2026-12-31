@@ -8,7 +8,7 @@ The observer looks for a new Pocket ID sign-in and a matching Jellyfin Web sessi
 
 | Location | Setup |
 | --- | --- |
-| VPS with a private link home | Use the [Tailscale overlay](NETWORKING.md). Skip the direct key mount below. |
+| VPS with a private link home | Use the [Tailscale settings](NETWORKING.md). Skip the direct key mount below. |
 | LAN with a private HTTPS gateway | Configure the gateway origin and credential below. |
 | Direct Jellyfin API | Use only if you accept storing a potentially administrative key on the wizard. |
 
@@ -25,7 +25,7 @@ The observer looks for a new Pocket ID sign-in and a matching Jellyfin Web sessi
 
 Save the observer credential in `./secrets/jellyfin`, readable by UID 65532. A restricted gateway can keep the native key on the home network.
 
-Merge the environment keys and volume mount into the existing wizard service in your local `compose.yaml`. Replace the provider and API origin. Preserve your other settings and mounts.
+In the default host file, remove the optional observer bind targeting `/run/secrets/jellyfin` and the five environment entries that reference `ADMITARR_TAILSCALE_FILE` before configuring direct access. Merge the following settings into the wizard service in your local `compose.yaml`. Replace the provider and API origin. Preserve your other settings and mounts.
 
 ```yaml
 services:

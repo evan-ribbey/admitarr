@@ -56,6 +56,17 @@ curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.exam
 
 [Finish setup](docs/QUICKSTART.md#1-prepare-the-host) from the storage step. Prepare the data directory, choose dashboard sign-in, edit `.env` and configure your proxy before starting Compose.
 
+### Optional features
+
+With the default host file, uncomment the settings you need in `.env`. Both features start disabled. Store credentials in the files shown below.
+
+| Feature | Enable in `.env` | Also set |
+| --- | --- | --- |
+| [Tailscale observation](docs/NETWORKING.md#configure-the-vps) | `ADMITARR_TAILSCALE_FILE=./secrets/observer` | Private API URL, peer IP and Jellyfin provider ID |
+| [Create Pocket ID users in the dashboard](docs/ADMIN.md#enable-provisioning) | `ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator` | Guest group UUID |
+
+Run `docker compose up -d --wait` after changes. [Migrating from overlays?](examples/README.md#switch-from-host-overlays)
+
 ### Upgrade
 
 Review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.

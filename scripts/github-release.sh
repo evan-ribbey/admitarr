@@ -14,7 +14,11 @@ if [[ $ADMITARR_CHANNEL == private ]]; then
     options=(--prerelease --latest=false --target "$GITHUB_SHA")
 else
     [[ $ADMITARR_CHANNEL == public && $PUBLIC_VERSION == "$version" && $GITHUB_REF == "refs/tags/$version" ]]
+    [[ ${GITHUB_REF_PROTECTED:-} == true ]]
     options=(--verify-tag)
+    if [[ $version == *-rc.* ]]; then
+        options+=(--prerelease --latest=false)
+    fi
 fi
 notes="$RUNNER_TEMP/release.md"
 awk -v heading="## $version" '/^## /{show=($0==heading); next} show' CHANGELOG.md > "$notes"
@@ -28,4 +32,7 @@ trap 'rm -rf "$verify"' EXIT
 gh release download "$version" --dir "$verify"
 cmp dist/SHA256SUMS "$verify/SHA256SUMS"
 (cd "$verify" && sha256sum -c SHA256SUMS)
+expected=false
+if [[ $version == *-rc.* ]]; then expected=true; fi
+[[ $(gh release view "$version" --json isPrerelease --jq .isPrerelease) == "$expected" ]]
 gh release view "$version" --json url,isPrerelease,assets --jq '{url,isPrerelease,count:(.assets|length)}'

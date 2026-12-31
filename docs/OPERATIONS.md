@@ -33,7 +33,7 @@ Guest names can contain up to 80 characters. Omit leading or trailing spaces and
 | Link | Lifetime | What happens on acceptance |
 | --- | --- | --- |
 | Existing Pocket ID account | 72 hours | A session starts in the guest’s browser. |
-| Provisioned account | 24 hours by default, 1 minute to 72 hours | The same browser also receives the one-time Pocket ID handoff. |
+| Provisioned account | 4 hours by default in 0.2.0 (24 hours in 0.1.0), 1 minute to 72 hours | The same browser also receives the one-time Pocket ID handoff. |
 
 Acceptance starts a browser session even if progress is still `0/4`. It does not extend the deadline. The same browser can resume saved progress until expiry, revocation or cookie loss. A guest who switches browsers can still use the original link for [instructions only](FAQ.md#recover-an-accepted-invitation) while setup is unfinished.
 
@@ -44,7 +44,7 @@ Acceptance starts a browser session even if progress is still `0/4`. It does not
 
 ## Storage and retention
 
-Automatic cleanup is off by default. To enable it, set `ADMITARR_PRUNE_INTERVAL=24h` in the wizard environment and recreate the service. Both Compose bases pass this setting through. Use a Go duration of at least one minute. The first cleanup runs one interval after startup. Set `0` to disable it. Only expired local records are removed. Manage backups and upstream accounts separately.
+Starting in 0.2.0, the wizard clears expired invitations every 24 hours by default. Older Compose files may still set the interval to zero. To opt in explicitly, set `ADMITARR_PRUNE_INTERVAL=24h` in the wizard environment and recreate the service. Both Compose bases pass this setting through. Use a Go duration of at least one minute. The first cleanup runs one interval after startup. Set `0` to disable it. Only expired local records are removed. Manage backups and upstream accounts separately.
 
 The snapshot limit is **4 MiB**. Check `sudo stat -c %s data/state.json` before upgrading an existing installation. If already over the limit, back up and prune expired rows with the previous build before upgrading. A rejected replacement preserves the previous file. If an optional Jellyfin baseline would exceed the limit, the wizard continues with manual sign-in instructions.
 

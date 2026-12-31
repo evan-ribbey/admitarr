@@ -119,7 +119,11 @@ func pocketLogin(t *testing.T, prefix string) {
 	}
 	request("POST", "/list", c.Origin, 401)
 	request("POST", "/oidc/login", other, 403)
-	for _, scenario := range []string{"guest", "missing", "expired", "nonce", "iss", "aud", "azp", "invalid", "state", "duplicate-issuer", "member"} {
+	for _, scenario := range []string{"guest", "missing", "expired", "nonce", "iss", "aud", "azp", "invalid", "state", "duplicate-issuer", "member", "invalidate"} {
+		invalidate := scenario == "invalidate"
+		if invalidate {
+			scenario = "member"
+		}
 		w := request("POST", "/oidc/login", c.Origin, 200)
 		var out struct{ URL string }
 		json.Unmarshal(w.Body.Bytes(), &out)
@@ -165,7 +169,13 @@ func pocketLogin(t *testing.T, prefix string) {
 		}
 		request("POST", "/list", c.Origin, 200)
 		request("POST", "/prune", other, 403)
-		request("POST", "/oidc/logout", c.Origin, 200)
+		if invalidate {
+			request("POST", "/oidc/invalidate", other, 403)
+			request("POST", "/oidc/invalidate", c.Origin, 200)
+		} else {
+			request("POST", "/oidc/logout", c.Origin, 200)
+
+		}
 		jar.SetCookies(base, saved)
 		request("POST", "/list", c.Origin, 401)
 		request("GET", path, issuer, 303)
@@ -182,5 +192,13 @@ func TestSignInCapacity(t *testing.T) {
 	s.begin(w, httptest.NewRequest("POST", "/oidc/login", nil))
 	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
 		t.Fatal("missing login backoff")
+	}
+}
+
+func TestInvalidateAll(t *testing.T) {
+	s := sessions{pending: map[string]login{"a": {}, "b": {}}, active: map[string]time.Time{"a": time.Now(), "b": time.Now()}}
+	s.invalidate()
+	if len(s.pending)+len(s.active) != 0 || s.generation != 1 {
+		t.Fatal("sign-ins survived invalidation")
 	}
 }

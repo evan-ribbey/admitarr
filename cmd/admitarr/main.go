@@ -87,7 +87,10 @@ func distinct(origins ...string) {
 	}
 }
 func pruneInterval(raw string) (time.Duration, error) {
-	if raw == "" || raw == "0" {
+	if raw == "" {
+		return 24 * time.Hour, nil
+	}
+	if raw == "0" {
 		return 0, nil
 	}
 	d, err := time.ParseDuration(raw)

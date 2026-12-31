@@ -31,7 +31,7 @@ For a proxy on a shared Docker network, download [the bridge release file](https
 **Prepare storage.** Run these commands inside your new `admitarr` directory.
 
 ```bash
-sudo install -d -o 65532 -g 65532 -m 0700 data
+sudo install -d -o 65532 -g 65532 -m 0700 data data/branding
 mkdir -p -m 0700 secrets
 ```
 

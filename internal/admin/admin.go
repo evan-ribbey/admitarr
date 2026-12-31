@@ -119,6 +119,11 @@ func (c Console) Handler() (http.Handler, error) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		if event := auditEvent(r.Method, r.URL.Path); event != "" {
+			writer := &auditWriter{ResponseWriter: w, status: 200}
+			w = writer
+			defer writer.record(event, sessions != nil)
+		}
 		if r.Method == "GET" && r.URL.Path == "/auth" {
 			var expires int64
 			if sessions != nil {
@@ -160,6 +165,12 @@ func (c Console) Handler() (http.Handler, error) {
 			}
 			if sessions.expiry(r) == 0 {
 				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			if r.URL.Path == "/oidc/invalidate" {
+				sessions.invalidate()
+				sessions.logout(w, r)
+				respond(w, true)
 				return
 			}
 		} else if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+c.Key)) != 1 {

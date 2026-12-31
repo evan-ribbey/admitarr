@@ -44,6 +44,7 @@ type Manager struct {
 	defaults  Config
 	mu        sync.Mutex
 	info      os.FileInfo
+	stored    Config
 	current   Config
 	effective Config
 	revision  string
@@ -155,22 +156,25 @@ func New(dir string, env func(string) string) (*Manager, error) {
 	if d.Welcome == "" {
 		d.Welcome = "Let’s get you watching movies and shows on Jellyfin."
 	}
-	m := &Manager{path: filepath.Join(dir, "branding.json"), defaults: d, effective: d}
+	m := &Manager{path: filepath.Join(dir, "branding", "branding.json"), defaults: d, effective: d}
 	_, err := m.Settings()
 	return m, err
 }
 
 func (m *Manager) refresh() error {
-	info, err := os.Stat(m.path)
+	info, err := os.Lstat(m.path)
 	if errors.Is(err, os.ErrNotExist) {
 		m.info = nil
 		m.effective = m.defaults
-		m.current = Config{}
+		m.stored, m.current = Config{}, Config{}
 		m.revision = ""
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if !info.Mode().IsRegular() {
+		return Invalid
 	}
 	if m.info != nil && os.SameFile(info, m.info) && info.ModTime() == m.info.ModTime() && info.Size() == m.info.Size() {
 		return nil
@@ -179,11 +183,17 @@ func (m *Manager) refresh() error {
 	if err != nil {
 		return err
 	}
-	var c Config
-	if json.Unmarshal(b, &c) != nil {
+	var saved *Config
+	decoder := json.NewDecoder(bytes.NewReader(b))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&saved) != nil || saved == nil || decoder.Decode(new(any)) != io.EOF {
 		return Invalid
 	}
-	m.current = c
+	c := *saved
+	if normalize(&c, Config{}) != nil {
+		return Invalid
+	}
+	m.stored, m.current = *saved, c
 	d := m.defaults
 	for dst, src := range map[*string]string{
 		&d.Site:     c.Site,
@@ -241,9 +251,28 @@ func (m *Manager) Save(c Config, revision string) error {
 	if err := normalize(&c, m.current); err != nil {
 		return err
 	}
+	// Keep the original validated bytes for unchanged artwork. Repeated
+	// text edits must not recompress the previous JPEG on each save.
+	if bytes.Equal(c.Logo, m.current.Logo) {
+		c.Logo = m.stored.Logo
+	}
+	if bytes.Equal(c.Background, m.current.Background) {
+		c.Background = m.stored.Background
+	}
+	if bytes.Equal(c.Preview, m.current.Preview) {
+		c.Preview = m.stored.Preview
+	}
+	// Check that the serialized settings can also be loaded by the reader.
+	check := c
+	if err := normalize(&check, m.stored); err != nil {
+		return err
+	}
 	b, err := json.Marshal(c)
 	if err != nil || len(b) > MaxRequest {
 		return Invalid
+	}
+	if err := os.MkdirAll(filepath.Dir(m.path), 0700); err != nil {
+		return err
 	}
 	f, err := os.CreateTemp(filepath.Dir(m.path), ".branding-*")
 	if err != nil {

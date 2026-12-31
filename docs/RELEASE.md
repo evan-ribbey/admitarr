@@ -31,6 +31,8 @@ Check the reported version against the [release notes](https://github.com/evan-r
 
 ## Upgrade and rollback
 
+**Before upgrading to 0.2.0**, prepare the [branding directory and read-only mount](BRANDING.md#upgrading-an-existing-stack). Check the [cleanup interval](OPERATIONS.md) if you need to retain expired records.
+
 > [!WARNING]
 > An old snapshot can reactivate revoked invitations and sessions. Never serve restored data before invalidating old records.
 
@@ -134,7 +136,7 @@ Checksums detect changed downloads. Verify the source of the checksums independe
 
 ## Publish
 
-**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact stable version. Push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
+**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact version such as `v0.2.0-rc.1` or `v0.2.0`. Push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
 
 | Tag | Purpose |
 | --- | --- |
@@ -142,4 +144,4 @@ Checksums detect changed downloads. Verify the source of the checksums independe
 | `ghcr.io/evan-ribbey/admitarr:VERSION` | Versioned index |
 | `ghcr.io/evan-ribbey/admitarr:sha-COMMIT` | Index for the exact revision |
 
-The public workflow moves the major.minor and `latest` tags only after native checks, attestations and release download verification succeed. If only promotion fails, retry that job against the same digest before clearing the version variable. Only authorize the newest stable version. Deploy by digest. Candidates never update floating tags. If only GitHub release creation fails, inspect the tag and any draft first. Rerun failed jobs while the verified artifact is retained (14 days). Never overwrite an existing version or rebuild a published tag. A corrected image needs a fresh version and revision.
+The public workflow marks candidates as GitHub prereleases with `--latest=false`. Candidates move only the `rc` alias. Stable releases move the major.minor and `latest` aliases. Both channels promote the verified digest only after native checks, attestations and release download verification succeed. If only promotion fails, retry that job against the same digest before clearing the version variable. Authorize only the newest version for each channel. Use a versioned tag for reproducible candidate testing. If only GitHub release creation fails, inspect the tag and any draft first. Rerun failed jobs while the verified artifact is retained (14 days). Never overwrite an existing version or rebuild a published tag. A corrected image needs a fresh version and revision.

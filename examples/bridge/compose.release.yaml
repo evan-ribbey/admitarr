@@ -20,9 +20,10 @@ services:
     cpus: 0.5
     volumes:
       - ./data:/data
+      - ./data/branding:/data/branding:ro
     environment:
       <<: *origins
-      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-0}
+      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-24h}
       ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
       ADMITARR_SEERR_BRIDGE: ${ADMITARR_SEERR_BRIDGE:-false}
 

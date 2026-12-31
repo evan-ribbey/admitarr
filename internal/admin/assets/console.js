@@ -246,8 +246,19 @@ function confirmRemoval(row) {
   $("cancel").focus();
 }
 $("prune").onclick = () => confirmRemoval(null);
+$("invalidate").onclick = () => {
+  $("warning").textContent = "This ends all Admitarr dashboard sessions and pending sign-ins, including yours. Guests and Pocket ID sessions are unaffected.";
+  $("apply").textContent = "Sign out everyone";
+  task = async () => {
+    await api("oidc/invalidate");
+    await lock();
+  };
+  show("confirm", "Sign out all admins?");
+  $("cancel").focus();
+};
 $("apply").onclick = () => run($("problem"), async () => {
   const result = await task();
+  if (!key) return;
   modal.close();
   await refresh().catch(() => { $("notice").textContent = "Removed. Refresh to update the list."; });
   if (!$("notice").textContent) $("notice").textContent = "Invitations removed · " + result.removed;
@@ -285,6 +296,7 @@ async function start() {
     const mode = await response.json();
     if (started !== generation) return;
     oidc = mode.oidc;
+    $("invalidate").hidden = !oidc;
     $("loading").hidden = true;
     if (!oidc) {
       $("login").hidden = false;

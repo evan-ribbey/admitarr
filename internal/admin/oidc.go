@@ -46,12 +46,13 @@ type login struct {
 // Only random opaque handles cross the browser boundary. Never persist tokens.
 type sessions struct {
 	OIDC
-	home     string
-	redirect string
-	requests chan struct{}
-	mu       sync.Mutex
-	pending  map[string]login
-	active   map[string]time.Time
+	home       string
+	redirect   string
+	requests   chan struct{}
+	mu         sync.Mutex
+	pending    map[string]login
+	active     map[string]time.Time
+	generation uint64
 }
 
 func (c Console) sessions() (*sessions, error) {
@@ -123,6 +124,14 @@ func (s *sessions) expiry(r *http.Request) int64 {
 	return until.Unix()
 }
 
+// Invalidate callbacks already exchanging a code as well as queued logins.
+func (s *sessions) invalidate() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.generation++
+	clear(s.active)
+	clear(s.pending)
+}
 func (s *sessions) logout(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	delete(s.active, s.cookie(r, sessionCookie))
@@ -150,6 +159,9 @@ func (s *sessions) begin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { <-s.requests }()
+	s.mu.Lock()
+	generation := s.generation
+	s.mu.Unlock()
 	var p discovery
 	if !s.get(r.Context(), s.Issuer+"/.well-known/openid-configuration", &p) || p.Issuer != s.Issuer {
 		http.Error(w, "Pocket ID discovery failed.", 502)
@@ -166,6 +178,11 @@ func (s *sessions) begin(w http.ResponseWriter, r *http.Request) {
 	id := rand.Text() + rand.Text()
 	f := login{rand.Text(), rand.Text(), rand.Text() + rand.Text(), p, time.Now().Add(5 * time.Minute)}
 	s.mu.Lock()
+	if generation != s.generation {
+		s.mu.Unlock()
+		http.Error(w, "Sign in again.", 409)
+		return
+	}
 	for k, v := range s.pending {
 		if !time.Now().Before(v.until) {
 			delete(s.pending, k)
@@ -201,6 +218,7 @@ func (s *sessions) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	id := s.cookie(r, flowCookie)
 	s.mu.Lock()
+	generation := s.generation
 	f, ok := s.pending[id]
 	// A delayed callback in a second tab must not cancel a newer sign-in.
 	if !ok || q.Get("state") != f.state {
@@ -231,6 +249,11 @@ func (s *sessions) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	handle := rand.Text() + rand.Text()
 	s.mu.Lock()
+	if generation != s.generation {
+		s.mu.Unlock()
+		http.Redirect(w, r, s.home+"#denied", 303)
+		return
+	}
 	s.active[handle] = until
 	s.mu.Unlock()
 	s.setCookie(w, sessionCookie, handle, seconds)

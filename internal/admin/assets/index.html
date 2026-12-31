@@ -54,6 +54,7 @@
       </nav>
     </div>
     <div class="line foot"><span id="stamp"></span><span id="version"></span></div>
+    <button hidden id="invalidate">Sign out all admins</button>
     <p id="notice" role="status"></p>
   </section>
 </main>
@@ -107,7 +108,7 @@
       <label>Username<input required name="Username" maxlength="50" autocapitalize="none"></label>
       <div class="line"><label>First name<input name="First" maxlength="50"></label><label>Last name<input name="Last" maxlength="50"></label></div>
       <label>Email (optional)<input name="Email" type="email" maxlength="254"></label>
-      <label>Link lifetime in minutes (1,440 is one day)<input name="Minutes" type="number" min="1" max="4320" required value="1440"></label>
+      <label>Link lifetime in minutes (1,440 is one day)<input name="Minutes" type="number" min="1" max="4320" required value="240"></label>
     </fieldset>
     <p id="disabled">To create new accounts, configure the Pocket ID operator key and guest group on the admin service.</p>
     <button class="primary" id="issue">Create invitation</button>

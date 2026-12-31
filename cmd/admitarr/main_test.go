@@ -36,6 +36,8 @@ func TestDoctor(t *testing.T) {
 	run("POCKET=https://request.example", false, "distinct")
 	run("SEERR=https://request.example:65536", false, "invalid port")
 	run("LOOPBACK_ONLY=tru", false, "true or false")
+	run("", true, "24h0m0s")
+	run("PRUNE_INTERVAL=0", true, "disables): 0s")
 	run("PRUNE_INTERVAL=10s", false, "at least 1m")
 	run("PRUNE_INTERVAL=6h", true, "6h0m0s")
 	if _, err := os.Stat(filepath.Join(dir, "state.json")); !os.IsNotExist(err) {

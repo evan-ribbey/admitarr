@@ -19,7 +19,7 @@ policy() {
     case "$channel" in
         private) [[ $GITHUB_REF == refs/heads/main && $version == *-rc.* ]] ;;
         public)
-            [[ $version != *-rc.* && ${PUBLIC_VERSION:-} == "$version" ]]
+            [[ ${PUBLIC_VERSION:-} == "$version" ]]
             [[ $GITHUB_REF == "refs/tags/$version" && ${GITHUB_REF_PROTECTED:-} == true ]] ;;
         *) return 1 ;;
     esac
@@ -128,9 +128,14 @@ promote() {
     policy
     [[ $channel == public && ${INDEX_DIGEST:-} =~ ^sha256:[0-9a-f]{64}$ ]]
     registry_login
-    minor=${version%.*}
-    docker buildx imagetools create --metadata-file "$tmp/result" \
-        -t "$image:${minor#v}" -t "$image:latest" "$image@$INDEX_DIGEST"
+    local -a aliases
+    if [[ $version == *-rc.* ]]; then
+        aliases=(-t "$image:rc")
+    else
+        local minor=${version%.*}
+        aliases=(-t "$image:${minor#v}" -t "$image:latest")
+    fi
+    docker buildx imagetools create --metadata-file "$tmp/result" "${aliases[@]}" "$image@$INDEX_DIGEST"
     jq -e --arg digest "$INDEX_DIGEST" '."containerimage.descriptor".digest == $digest' "$tmp/result" >/dev/null
 }
 

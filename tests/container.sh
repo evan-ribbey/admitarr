@@ -16,7 +16,7 @@ image=${1:-admitarr:test}
             (has("build") | not) and .environment.ADMITARR_URL == "https://welcome.example.com" and
             any(.volumes[]; .target == "/data" and .source == (env.PWD + "/data")))' >/dev/null
     # Exercise the actual optional binds without starting listeners or contacting upstreams.
-    mkdir data secrets
+    mkdir -p data/branding secrets
     touch secrets/admin
     export TEST_IMAGE="$image"
     cat >compose.override.yaml <<'YAML'
@@ -29,6 +29,13 @@ YAML
     for service in admitarr admitarr-admin; do
         docker compose run --rm --no-deps --pull never "$service" version
     done
+    # Exercise the effective filesystem permissions as the application UID.
+    chmod 777 data/branding
+    docker compose run --rm --no-deps --pull never -e ADMITARR_DATA=/data/branding admitarr-admin invite Fixture >/dev/null
+    if docker compose run --rm --no-deps --pull never -e ADMITARR_DATA=/data/branding admitarr invite Fixture >/dev/null 2>&1; then
+        echo "Guest service can write branding" >&2
+        exit 1
+    fi
     cat >>.env <<'ENV'
 
 ADMITARR_TAILSCALE_FILE=./secrets/observer
@@ -97,7 +104,8 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
         any($admin.volumes[]; .target == "/run/secrets/operator" and .source == "/dev/null" and .read_only) and
         any($admin.volumes[]; .target == "/data" and .source == (env.PWD + "/data")) and
         any($admin.volumes[]; .target == "/run/secrets/admin" and .read_only and .source == (env.PWD + "/secrets/admin"))) and
-    (.services.admitarr.volumes | length == 2) and
+    (.services.admitarr.volumes | length == 3) and
+    any(.services.admitarr.volumes[]; .target == "/data/branding" and .read_only and .source == (env.PWD + "/data/branding")) and
     (.services.admitarr.environment | .ADMITARR_JELLYFIN_ROUTE == "" and .ADMITARR_JELLYFIN_KEY_FILE == "" and .ADMITARR_JELLYFIN_API == "") and
     any(.services.admitarr.volumes[]; .target == "/run/secrets/jellyfin" and .source == "/dev/null" and .read_only) and
     all(.services[]; .image == "ghcr.io/evan-ribbey/admitarr:latest" and (has("build") | not)) and
@@ -144,7 +152,7 @@ ADMITARR_ADMIN_OIDC_CLIENT_ID=console ADMITARR_ADMIN_OIDC_GROUP=admins ADMITARR_
         $admin.environment.ADMITARR_ADMIN_BASE_PATH == "/admin" and
         all($admin.volumes[]; .target != "/run/secrets/admin") and
         any($admin.volumes[]; .target == "/run/secrets/admin-oidc" and .read_only and .source == (env.PWD + "/secrets/admin-oidc"))) and
-    all(.services.admitarr.volumes[]; .target == "/data" or .source == "/dev/null")' >/dev/null
+    all(.services.admitarr.volumes[]; .target == "/data" or (.target == "/data/branding" and .read_only) or .source == "/dev/null")' >/dev/null
 admin=(docker compose --project-directory . --env-file .env.example -f examples/bridge/compose.release.yaml -f examples/compose.admin.yaml)
 "${admin[@]}" config --format json | jq -e '
     .services["admitarr-admin"] |
@@ -155,7 +163,7 @@ admin=(docker compose --project-directory . --env-file .env.example -f examples/
     all(.volumes[]; .target != "/run/secrets/operator")' >/dev/null
 "${host[@]}" -f examples/compose.admin-provision.yaml config --format json | jq -e '
     (.services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator") and
-    all(.services.admitarr.volumes[]; .target == "/data" or .source == "/dev/null")' >/dev/null
+    all(.services.admitarr.volumes[]; .target == "/data" or (.target == "/data/branding" and .read_only) or .source == "/dev/null")' >/dev/null
 for base in compose.yaml compose.release.yaml; do
     stack=(docker compose --project-directory . --env-file .env.example -f "examples/bridge/$base" -f examples/compose.tailscale.yaml)
     "${stack[@]}" config --format json | jq -e '

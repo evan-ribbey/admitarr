@@ -13,7 +13,13 @@
 
 Changes apply to all invitations on the next page load. Existing links still work. Let anyone using a one-time sign-in link finish before refreshing. Everything you enter is public, including the step notes. Keep guest information, credentials and private links out.
 
-Dashboard values override environment defaults **per field**. Clear a field or choose **Use default** for an image to inherit its default. **Clear overrides → Save guest settings** resets everything. Both processes share `/data/branding.json`. Include it and any image files in your normal data backup.
+Dashboard values override environment defaults **per field**. Clear a field or choose **Use default** for an image to inherit its default. **Clear overrides → Save guest settings** resets everything. The dashboard writes `/data/branding/branding.json`. The Compose examples mount that directory read-only in the guest container. Back up the entire data directory.
+
+### Upgrading an existing stack
+
+Stop both services and back up `data/`. From your stack directory, run `sudo install -d -o 65532 -g 65532 -m 0700 data/branding` before starting the updated Compose file. If you tested the earlier development build, move `data/branding.json` to `data/branding/branding.json` while stopped. Preserve ownership and do not overwrite existing settings. Stable 0.1.0 has no branding file to move.
+
+For custom Compose files, keep the writable `./data:/data` mount for invitation state. Add `./data/branding:/data/branding:ro` to the wizard only. Keep one admin instance with write access. Leave the filename `branding.json` reserved for settings. A malformed file prevents startup. A running wizard keeps the last valid settings if a reload fails.
 
 ## Use environment variables
 

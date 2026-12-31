@@ -37,7 +37,7 @@ For unfinished setup, Admitarr stores a separate hash of the link. Another brows
 - **Proxy** — Keep other applications on distinct HTTPS origins. Disable caching and script injection. Forward only the [three Seerr paths](docs/SEERR.md#route-the-helper) to the helper and strip cookies and authorization headers on those requests.
 - **Logs** — Exclude bodies, invitation URLs, cookies, authorization headers, Pocket ID login paths, OIDC callback queries and Seerr query strings.
 - **Keys** — Isolate the one-shot operator. Mount reader credentials only on the wizard. Keep the native Jellyfin key at home with the [optional relay](docs/RELAY.md).
-- **Storage** — Protect the local volume and backups. Snapshots contain names, identifiers, progress, session hashes and encrypted pending login codes. [Prune expired invitations](docs/OPERATIONS.md#manage-invitations) or enable scheduled cleanup. Retire old backups separately.
+- **Storage** — Protect the local volume and backups. Snapshots contain names, identifiers, progress, session hashes and encrypted pending login codes. Review [automatic pruning](docs/OPERATIONS.md#manage-invitations) and keep the branding directory read-only for the wizard. Retire old backups separately.
 - **Revocation** — `revoke ID` stops wizard access. Invalidate upstream codes and sessions separately. Follow the [restore procedure](docs/RELEASE.md#upgrade-and-rollback) before restarting with old data.
 
 ### Request limits

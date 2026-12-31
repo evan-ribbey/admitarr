@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/evan-ribbey/admitarr/main/.env.exam
 **2. Prepare data and secrets** inside the new `admitarr` directory. The containers run as UID and GID 65532. Keep `data/` for invitations and progress across upgrades.
 
 ```sh
-sudo install -d -o 65532 -g 65532 -m 0700 data
+sudo install -d -o 65532 -g 65532 -m 0700 data data/branding
 mkdir -m 0700 secrets
 ```
 

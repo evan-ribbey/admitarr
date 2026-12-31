@@ -5,7 +5,7 @@
 | Guest | Use | Lifetime |
 | --- | --- | --- |
 | Already has a Pocket ID account | [`invite`](OPERATIONS.md) | 72 hours |
-| Needs a new Pocket ID account | [Dashboard provisioning](ADMIN.md#enable-provisioning) or the `provision` CLI command | 24 hours by default |
+| Needs a new Pocket ID account | [Dashboard provisioning](ADMIN.md#enable-provisioning) or the `provision` CLI command | 4 hours by default in 0.2.0 (24 hours in 0.1.0) |
 
 Copy the link when it appears and send it privately. Admitarr shows it only once and does not send email.
 

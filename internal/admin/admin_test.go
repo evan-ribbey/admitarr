@@ -1,7 +1,9 @@
 package admin
 
 import (
+	"bytes"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -197,5 +199,27 @@ func TestBranding(t *testing.T) {
 	call(t, c, "/branding/save", body, 409)
 	if !strings.Contains(call(t, c, "/branding", "{}", 200), `"Provider":"House"`) {
 		t.Fatal("override missing")
+	}
+}
+
+func TestAuditPrivacy(t *testing.T) {
+	c := fixture(t)
+	var buf bytes.Buffer
+	old := log.Writer()
+	defer log.SetOutput(old)
+	log.SetOutput(&buf)
+	var response struct{ Link string }
+	if err := json.Unmarshal([]byte(call(t, c, "/invite", `{"Name":"Private guest"}`, 200)), &response); err != nil {
+		t.Fatal(err)
+	}
+	call(t, c, "/revoke", `{"ID":"unknown-private-id"}`, 404)
+	events := buf.String()
+	if !strings.Contains(events, "event=invite outcome=success") || !strings.Contains(events, "event=revoke outcome=failed") {
+		t.Fatal("missing event")
+	}
+	for _, secret := range []string{"Private guest", "unknown-private-id", c.Key, c.Welcome, strings.TrimPrefix(response.Link, c.Welcome+"/#")} {
+		if strings.Contains(events, secret) {
+			t.Fatal("private data in audit log")
+		}
 	}
 }

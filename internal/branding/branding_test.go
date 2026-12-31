@@ -77,3 +77,29 @@ func TestLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectBadSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	env := func(string) string { return "" }
+	m, err := New(dir, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Save(Config{Text: Text{Site: "Good"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if m.Guest().Site != "Good" {
+		t.Fatal("missing initial settings")
+	}
+	for _, b := range []string{`null`, `{"Bad":1}`, `{"Title":"one\ntwo"}`, `{"Logo":"aGk="}`, `{}{}`} {
+		if err := os.WriteFile(m.path, []byte(b), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := New(dir, env); err != Invalid {
+			t.Fatal("invalid file accepted", err)
+		}
+		if m.Guest().Site != "Good" {
+			t.Fatal("invalid settings replaced last valid settings")
+		}
+	}
+}

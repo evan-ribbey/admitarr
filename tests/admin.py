@@ -19,6 +19,7 @@ def check(browser, width):
     page.goto(origin)
     page.fill("#key", key)
     page.click("#login button")
+    expect(page.locator("#invalidate")).to_be_hidden()
     page.click("#customize")
     page.locator("#branding summary").last.click()
     assert page.locator("#editor").evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -96,6 +97,15 @@ def check_oidc(browser):
     page.route(origin + "/list", lambda r: r.fulfill(json=dict(
         rows=[], provision=False, welcome="https://example.org", version="test")))
     page.route(origin + "/oidc/logout", lambda r: r.fulfill(json=True))
+    page.reload()
+    expect(page.locator("#dashboard")).to_be_visible()
+    page.route(origin + "/oidc/invalidate", lambda r: r.fulfill(json=True))
+    page.click("#invalidate")
+    page.click("#cancel")
+    page.click("#invalidate")
+    with page.expect_request(origin + "/oidc/invalidate"):
+        page.click("#apply")
+    expect(page.locator("#autherror")).to_contain_text("Console locked")
     page.reload()
     expect(page.locator("#dashboard")).to_be_visible()
     # A locked dashboard must discard a link returned by an in-flight request.

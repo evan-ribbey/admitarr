@@ -75,7 +75,7 @@ for scenario in new private public error duplicate outage mismatch; do
     fi
     echo "$scenario passed"
 done
-# Only a protected, explicitly enabled stable tag can target a public package.
+# Only a protected, explicitly enabled version tag can target a public package.
 export scenario=public ADMITARR_CHANNEL=public GITHUB_REF_PROTECTED=true
 export PUBLIC_VERSION=v0.1.0 GITHUB_REF=refs/tags/v0.1.0
 reject() {
@@ -84,6 +84,19 @@ reject() {
     [[ ! -s $GITHUB_STEP_SUMMARY.calls ]]
 }
 reject
+(
+    export PUBLIC_VERSION=v0.1.0-rc.2 GITHUB_REF=refs/tags/v0.1.0-rc.2
+    PUBLIC_VERSION=v0.1.0 reject
+    GITHUB_REF_PROTECTED=false reject
+    GITHUB_REF=refs/tags/v0.1.0 reject
+    bash scripts/release.sh publish > "$sandbox/log" 2>&1
+    grep -Fq ':v0.1.0-rc.2 ' "$GITHUB_STEP_SUMMARY.calls"
+    if grep -Eq ':(rc|latest|0\.1) ' "$GITHUB_STEP_SUMMARY.calls"; then exit 1; fi
+    export INDEX_DIGEST="sha256:$(printf 'c%.0s' {1..64})"
+    bash scripts/release.sh promote
+    grep -Fq ":rc ghcr.io/evan-ribbey/admitarr@$INDEX_DIGEST" "$GITHUB_STEP_SUMMARY.calls"
+    if grep -Eq ':(latest|0\.1) ' "$GITHUB_STEP_SUMMARY.calls"; then exit 1; fi
+)
 echo v0.1.0 >VERSION
 PUBLIC_VERSION= reject
 GITHUB_REF_PROTECTED=false reject
@@ -101,6 +114,7 @@ bash scripts/release.sh promote
 grep -Fq "admitarr@$INDEX_DIGEST" "$GITHUB_STEP_SUMMARY.calls"
 grep -q ':0.1 ' "$GITHUB_STEP_SUMMARY.calls"
 grep -q ':latest ' "$GITHUB_STEP_SUMMARY.calls"
+if grep -q ':rc ' "$GITHUB_STEP_SUMMARY.calls"; then exit 1; fi
 cp LICENSE THIRD_PARTY_NOTICES.md dist/
 echo "Mozilla Contributors" > dist/ca-certificates.txt
 echo '{}' > dist/admitarr.cdx.json
@@ -113,6 +127,37 @@ if bash scripts/release.sh package 2>/dev/null; then exit 1; fi
 rm dist/.unexpected
 bash scripts/release.sh package
 python3 scripts/check-assets.py --sealed
+# Validate the GitHub flags and reported release type, without network access.
+cat > "$sandbox/gh" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+case "$1 $2" in
+    "api repos/$GITHUB_REPOSITORY") echo public ;;
+    "api repos/$GITHUB_REPOSITORY/commits/$PUBLIC_VERSION") echo "$GITHUB_SHA" ;;
+    "release create") printf '%s\n' "$@" > "$RUNNER_TEMP/flags" ;;
+    "release download") cp dist/* "$5/" ;;
+    "release view") echo "$prerelease" ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "$sandbox/gh"
+for prerelease in false true; do
+    export prerelease
+    if [[ $prerelease == true ]]; then
+        export PUBLIC_VERSION=v0.1.1-rc.1 GITHUB_REF=refs/tags/v0.1.1-rc.1
+        echo "$PUBLIC_VERSION" >VERSION
+        rm dist/SHA256SUMS
+        bash scripts/release.sh publish > "$sandbox/log"
+        bash scripts/release.sh package > "$sandbox/log"
+    fi
+    printf '## %s\n\nTest release\n' "$PUBLIC_VERSION" > CHANGELOG.md
+    bash scripts/github-release.sh > "$sandbox/log"
+    grep -Fxq -- --verify-tag flags
+    if [[ $prerelease == true ]]; then
+        grep -Fxq -- --prerelease flags
+        grep -Fxq -- --latest=false flags
+    elif grep -Eq -- '--prerelease|--latest=false' flags; then exit 1; fi
+done
 rm dist/ca-certificates.txt
 if python3 scripts/check-assets.py --sealed 2>/dev/null; then exit 1; fi
 jq -e '.subject[0].digest.sha256 == ("c"*64)' dist/provenance.json >/dev/null

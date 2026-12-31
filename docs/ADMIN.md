@@ -15,6 +15,12 @@ Create invitations, review progress and revoke wizard access in a browser. The d
 
 **Finished** means the guest reached the end of the guide. Check [how they advanced](OPERATIONS.md#read-the-progress-report) before troubleshooting a service.
 
+## Ending dashboard access
+
+Starting in 0.2.0, remove the departing administrator from the Pocket ID group, then choose **Sign out all admins → Sign out everyone**. This invalidates all local dashboard sessions and pending sign-ins on this instance, including yours. It leaves guest sessions and Pocket ID sessions alone. Other tabs may display old information until their next request. Requests already authorized may finish. Restart the admin service if you cannot sign in. For local-key deployments, rotate the key and recreate the admin container instead.
+
+The admin service writes audit events to standard error for OIDC callbacks, sign-outs, invitation creation, provisioning, revocation, cleanup and branding saves. Inspect them with `docker compose logs admitarr-admin`. Events contain a timestamp, authentication mode, action, outcome and HTTP status. They omit identities, client addresses, links, request bodies and credentials. They cannot identify which individual performed an action. Restrict log access and retention separately.
+
 ## Dashboard URL
 
 The [default Compose file](../examples/compose.yaml) starts the wizard on `127.0.0.1:8484` and the dashboard on `127.0.0.1:8487`. Choose one layout. For HTTPS, set `ADMITARR_ADMIN_ORIGIN` to the scheme, hostname and optional port. Put the path in its own setting.

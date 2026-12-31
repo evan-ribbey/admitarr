@@ -18,7 +18,7 @@ func provision(db store.Store, args []string) {
 	f.StringVar(&user.First, "first", "", "first name")
 	f.StringVar(&user.Last, "last", "", "last name")
 	f.StringVar(&user.Email, "email", "", "unverified account email (no message sent)")
-	ttl := f.Duration("ttl", 24*time.Hour, "invitation and login code lifetime (1m to 72h)")
+	ttl := f.Duration("ttl", 4*time.Hour, "invitation and login code lifetime (1m to 72h)")
 	must(f.Parse(args))
 	if f.NArg() != 0 || user.Username == "" {
 		f.Usage()

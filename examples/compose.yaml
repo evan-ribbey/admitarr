@@ -35,6 +35,7 @@ services:
     cpus: 0.5
     volumes:
       - ./data:/data
+      - ./data/branding:/data/branding:ro
       # Empty file settings bind /dev/null instead of a credential.
       - type: bind
         source: "${ADMITARR_TAILSCALE_FILE:-/dev/null}"
@@ -50,7 +51,7 @@ services:
       ADMITARR_JELLYFIN_TAILSCALE_IP: "${ADMITARR_TAILSCALE_FILE:+${ADMITARR_JELLYFIN_TAILSCALE_IP:-}}"
       ADMITARR_JELLYFIN_PROVIDER: "${ADMITARR_TAILSCALE_FILE:+${ADMITARR_JELLYFIN_PROVIDER:-}}"
       ADMITARR_LOOPBACK_ONLY: "true"
-      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-0}
+      ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-24h}
       ADMITARR_POCKET: ${ADMITARR_POCKET:?Set Pocket ID origin}
       ADMITARR_SEERR_BRIDGE: ${ADMITARR_SEERR_BRIDGE:-false}
 

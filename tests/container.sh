@@ -100,7 +100,8 @@ host=(docker compose --project-directory . --env-file .env.example -f examples/c
         $admin.healthcheck.test == ["CMD","/admitarr","admin-healthcheck"] and
         $admin.network_mode == "host" and $admin.read_only and $admin.user == "65532:65532" and
         ($admin.ports // [] | length == 0) and
-        ($admin.environment | keys | map(select(startswith("ADMITARR_BRAND_") | not)) == ["ADMITARR_ADMIN_BASE_PATH","ADMITARR_ADMIN_KEY_FILE","ADMITARR_ADMIN_OIDC_CLIENT_ID","ADMITARR_ADMIN_OIDC_GROUP","ADMITARR_ADMIN_OIDC_SECRET_FILE","ADMITARR_ADMIN_ORIGIN","ADMITARR_OPERATOR_KEY_FILE","ADMITARR_POCKET","ADMITARR_POCKET_GROUP_ID","ADMITARR_URL"]) and
+        ($admin.environment | keys | map(select(startswith("ADMITARR_BRAND_") | not)) == ["ADMITARR_ADMIN_BASE_PATH","ADMITARR_ADMIN_KEY_FILE","ADMITARR_ADMIN_OIDC_CLIENT_ID","ADMITARR_ADMIN_OIDC_GROUP","ADMITARR_ADMIN_OIDC_SECRET_FILE","ADMITARR_ADMIN_ORIGIN","ADMITARR_OPERATOR_KEY_FILE","ADMITARR_POCKET","ADMITARR_POCKET_GROUP_ID","ADMITARR_URL","GOMEMLIMIT"]) and
+        $admin.environment.GOMEMLIMIT == "360MiB" and .services.admitarr.environment.GOMEMLIMIT == "176MiB" and
         ($admin.volumes | length == 3) and
         $admin.environment.ADMITARR_OPERATOR_KEY_FILE == "" and $admin.environment.ADMITARR_POCKET_GROUP_ID == "" and
         any($admin.volumes[]; .target == "/run/secrets/operator" and .source == "/dev/null" and .read_only) and

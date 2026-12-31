@@ -11,7 +11,7 @@ env:
   REV: cace9e08a9bf08feb166d4843386b760d08d205f
 jobs:
   migrate:
-    if: github.repository_id == '1519727456' && github.actor == 'evan-ribbey' && !github.event.repository.private && github.event.before == 'cace9e08a9bf08feb166d4843386b760d08d205f'
+    if: github.repository_id == '1519727456' && github.actor == 'evan-ribbey' && !github.event.repository.private && github.event.before == 'f2e783dc163df8ec63b8adf3c061fcdcabd177c2'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -19,7 +19,7 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Copy the released index without rebuilding
+      - name: Check the copied package and original release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -28,12 +28,6 @@ jobs:
           gh release download v0.1.0 -R "$GITHUB_REPOSITORY" -p image.json
           jq -e --arg d "$INDEX" --arg r "$REV" '.digest==$d and .revision==$r' image.json
           command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
-          export DOCKER_CONFIG=$(mktemp -d)
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for tag in v0.1.0 sha-$REV 0.1 latest; do
-            skopeo copy --authfile "$DOCKER_CONFIG/config.json" --all --preserve-digests --retry-times 3 "docker://$IMAGE-server@$INDEX" "docker://$IMAGE:$tag"
-          done
           gh api users/evan-ribbey/packages/container/admitarr | jq -e '.visibility=="public"'
       - name: Verify anonymous pulls and index digests
         run: |
@@ -43,7 +37,8 @@ jobs:
             [[ $(skopeo inspect --raw "docker://$IMAGE:$tag" | sha256sum | cut -d' ' -f1) == "${INDEX#sha256:}" ]]
           done
           for arch in amd64 arm64; do
-            docker pull --platform "linux/$arch" "$IMAGE@$INDEX"
+            skopeo --override-os linux --override-arch "$arch" copy "docker://$IMAGE@$INDEX" "dir:$RUNNER_TEMP/$arch"
+            jq -e --arg a "$arch" '.architecture==$a and .os=="linux"' "$RUNNER_TEMP/$arch/$(jq -r '.config.digest | split(":")[1]' "$RUNNER_TEMP/$arch/manifest.json")"
           done
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:

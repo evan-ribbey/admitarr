@@ -22,7 +22,7 @@ Admitarr uses the Pocket ID app name for the wizard heading and sign-in instruct
 
 For each field, **dashboard overrides win**, followed by explicit environment values, Pocket ID and built-in defaults. Clear any dashboard and environment values you want to inherit. To keep your own heading, set `ADMITARR_BRAND_NAME="Family Cinema"`. If Jellyfin uses a different button label, set `ADMITARR_BRAND_PROVIDER` to match it.
 
-Admitarr reads public configuration and artwork from `ADMITARR_POCKET` over HTTPS at startup and hourly. It sends no API key or cookies and serves the images locally. The [image limits below](#use-environment-variables) apply, so SVG and WebP uploads are skipped. On a failed refresh, Admitarr logs the affected fields, keeps their last good values in memory and retries in five minutes. After a restart it uses local defaults until the first successful refresh. Removing artwork in Pocket ID resets that default on the next refresh.
+Admitarr reads public configuration and artwork from `ADMITARR_POCKET` over HTTPS at startup and hourly. It sends no API key or cookies and serves the images locally. The [same artwork rules](#image-formats-and-size) apply to sync, dashboard uploads and local files. On a failed refresh, Admitarr logs the affected fields, keeps their last good values in memory and retries in five minutes. After a restart it uses local defaults until the first successful refresh. Removing artwork in Pocket ID resets that default on the next refresh.
 
 ## Use the dashboard
 
@@ -65,7 +65,15 @@ ADMITARR_BRAND_LOGO=logo.png
 ADMITARR_BRAND_LIBRARY="Choose Movies or Shows to start watching."
 ```
 
-Use PNG or JPEG files up to 512 KiB each, at most 2400 pixels per side and 2.4 megapixels total. Admitarr re-encodes images to strip metadata. The same byte limit applies to the result. Resize an image if it fails validation. Local files work without Pocket ID branding sync.
+## Image formats and size
+
+**After RC2** each image can be up to **10 MiB** with no separate pixel limit. RC2 itself accepts only PNG and JPEG up to 512 KiB, 2400 pixels per side and 2.4 megapixels total.
+
+Admitarr accepts Pocket ID’s PNG, JPEG, SVG, WebP, GIF and AVIF artwork, plus ICO and older HEIC assets. Browsers and messaging apps decide what they can display. HEIC support varies. For the widest link preview support, choose a dedicated PNG or JPEG without changing your Pocket ID background.
+
+Admitarr checks file contents and serves compressed images locally. SVGs are sandboxed. Scripts and external resources are blocked, so use self-contained SVGs. Treat all artwork as public, including embedded metadata. Admitarr removes common PNG and JPEG metadata but other formats may keep it.
+
+The updated Compose examples allow 256 MiB for the wizard and 512 MiB for the dashboard. These are ceilings, not reservations. For an existing stack, copy the `mem_limit` and `GOMEMLIMIT` values for both services from the [example](../examples/compose.yaml) when using large images. A dashboard save with three maximum-size images takes about 40 MiB of JSON. If you set a proxy body limit, allow 41 MiB on the dashboard’s branding save route. Automatic sync does not send artwork through that route.
 
 ## Check a Messages preview
 

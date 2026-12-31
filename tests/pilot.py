@@ -99,9 +99,14 @@ class Pocket(Handler):
             elif self.path in ("/api/application-assets/square-logo?default=false",
                                "/api/application-assets/background?default=false"):
                 self.send_response(200)
-                self.send_header("Content-Type", "image/jpeg")
-                self.end_headers()
-                self.wfile.write((Path(__file__).resolve().parents[1] / "internal/web/assets/preview.jpg").read_bytes())
+                if "background" in self.path:
+                    self.send_header("Content-Type", "image/svg+xml")
+                    self.end_headers()
+                    self.wfile.write(b'<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160"><rect width="100%" height="100%" fill="#123456"/><script>document.title="ran"</script></svg>')
+                else:
+                    self.send_header("Content-Type", "image/png")
+                    self.end_headers()
+                    self.wfile.write((Path(__file__).resolve().parents[1] / "docs/assets/social-preview.png").read_bytes())
             else:
                 self.send_error(404)
             return
@@ -258,6 +263,9 @@ def run(tmp, stack):
     assert guest.locator("body").get_attribute("data-provider") == "Household Login"
     for selector in [".brand img", "img.landscape"]:
         assert guest.locator(selector).evaluate("img => img.naturalWidth > 0 && img.src.startsWith(location.origin + '/assets/')")
+    assert guest.locator("img.landscape").evaluate("img => img.naturalWidth") == 3840
+    asset = guest.goto(welcome + "/assets/background")
+    assert "sandbox" in asset.headers["content-security-policy"] and guest.title() != "ran"
     guest.goto(welcome + "/#incomplete")
     guest.get_by_text("Check your invitation link", exact=True).wait_for()
     assert "#" not in guest.url

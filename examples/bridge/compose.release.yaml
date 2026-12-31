@@ -16,12 +16,13 @@ services:
   admitarr:
     <<: *runtime
     restart: unless-stopped
-    mem_limit: 128m
+    mem_limit: 256m
     cpus: 0.5
     volumes:
       - ./data:/data
       - ./data/branding:/data/branding:ro
     environment:
+      GOMEMLIMIT: 176MiB
       <<: *origins
       ADMITARR_PRUNE_INTERVAL: ${ADMITARR_PRUNE_INTERVAL:-24h}
       ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"

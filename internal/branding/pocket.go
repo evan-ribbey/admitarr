@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
+
 	"log"
 	"net/http"
 	"net/url"
@@ -21,7 +21,7 @@ func (m *Manager) SyncPocketID(ctx context.Context, origin string, client *http.
 		return
 	}
 	for ctx.Err() == nil {
-		attempt, cancel := context.WithTimeout(ctx, 15*time.Second)
+		attempt, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		err := m.syncOnce(attempt, source, images)
 		cancel()
 		delay := time.Hour
@@ -49,6 +49,7 @@ func newPocketSource(origin string, client *http.Client) (pocketSource, error) {
 	}
 	public := *client
 	public.Jar = nil
+	public.Timeout = 30 * time.Second
 	public.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return pocketSource{origin, &public}, nil
 }
@@ -70,7 +71,7 @@ func (p pocketSource) read(ctx context.Context, path string, limit int64) ([]byt
 	if res.StatusCode != http.StatusOK || res.ContentLength > limit {
 		return nil, Invalid
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	b, err := readBounded(res.Body, res.ContentLength, limit)
 	if err != nil || len(b) == 0 || int64(len(b)) > limit {
 		return nil, Invalid
 	}
@@ -106,9 +107,8 @@ func (p pocketSource) artwork(ctx context.Context, old []byte, paths ...string) 
 		if b == nil {
 			continue
 		}
-		c := Config{Logo: b}
-		if normalize(&c, Config{}) == nil {
-			return c.Logo, true
+		if clean, err := artwork(b); err == nil {
+			return clean, true
 		}
 		failed = true
 	}

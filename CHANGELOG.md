@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Import Pocket ID artwork up to 10 MiB per file without a separate pixel cap. The dashboard and local files accept the same formats. SVGs are sandboxed, and animated images keep their frames.
+- Updated Compose memory limits for large artwork. See [image formats and size](docs/BRANDING.md#image-formats-and-size) before upgrading.
+
 ## v0.2.0-rc.2
 
 Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.2` to test automatic Pocket ID branding. The stable image remains on v0.1.0.

@@ -61,3 +61,5 @@ Each non-root `scratch` image contains one static Go binary for Linux amd64 or a
 ---
 
 [Changelog](CHANGELOG.md) · [Guest walkthrough](docs/GUEST.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+
+Admitarr is an independent project. It is not affiliated with, endorsed by, or sponsored by Jellyfin, Pocket ID, or Seerr.

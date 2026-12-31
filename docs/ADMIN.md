@@ -167,4 +167,4 @@ Run `docker compose config --quiet`, then `docker compose up -d --wait admitarr-
 
 ## Resource use
 
-The dashboard shares the wizard’s image and local snapshot. Its Compose limits are 128 MiB and half a CPU. The browser loads invitation summaries at unlock, on **Refresh** and after a change. Search and filtering run locally. It renders up to 25 rows at once and does not poll.
+The dashboard shares the wizard’s image and local snapshot. The Compose example allows up to 512 MiB and half a CPU to accommodate large artwork uploads. The browser loads invitation summaries at unlock, on **Refresh** and after a change. Search and filtering run locally. It renders up to 25 rows at once and does not poll.

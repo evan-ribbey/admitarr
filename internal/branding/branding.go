@@ -8,9 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	"image/jpeg"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,9 +16,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 )
-
-const MaxImage = 512 << 10
-const MaxRequest = 2200 << 10
 
 type Text struct {
 	Site, Provider, Title, Welcome string
@@ -46,7 +40,6 @@ type Manager struct {
 	effective Config
 	mu        sync.Mutex
 	info      os.FileInfo
-	stored    Config
 	current   Config
 	revision  string
 }
@@ -74,31 +67,11 @@ func normalize(c *Config, old Config) error {
 		if len(*field) == 0 || bytes.Equal(*field, previous) {
 			continue
 		}
-		if len(*field) > MaxImage {
-			return Invalid
-		}
-		size, kind, err := image.DecodeConfig(bytes.NewReader(*field))
-		if err != nil || size.Width > 2400 || size.Height > 2400 || size.Width*size.Height > 2400000 {
-			return Invalid
-		}
-		img, _, err := image.Decode(bytes.NewReader(*field))
+		clean, err := artwork(*field)
 		if err != nil {
-			return Invalid
+			return err
 		}
-		// Re-encode to drop camera metadata, trailing content and animation.
-		var buf bytes.Buffer
-		switch kind {
-		case "png":
-			err = png.Encode(&buf, img)
-		case "jpeg":
-			err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: 88})
-		default:
-			return Invalid
-		}
-		if err != nil || buf.Len() > MaxImage {
-			return Invalid
-		}
-		*field = buf.Bytes()
+		*field = clean
 	}
 	return nil
 }
@@ -109,7 +82,29 @@ func read(path string, max int64) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, max+1))
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > max {
+		return nil, Invalid
+	}
+	return readBounded(f, info.Size(), max)
+}
+
+func readBounded(r io.Reader, size, max int64) ([]byte, error) {
+	if size > max {
+		return nil, Invalid
+	}
+	if size >= 0 {
+		b := make([]byte, size+1)
+		n, err := io.ReadFull(r, b)
+		if n != int(size) || (err != io.ErrUnexpectedEOF && err != io.EOF) {
+			return nil, Invalid
+		}
+		return b[:n], nil
+	}
+	var buf bytes.Buffer
+
+	_, err := io.Copy(&buf, io.LimitReader(r, max+1))
+	b := buf.Bytes()
 	if int64(len(b)) > max {
 		return nil, Invalid
 	}
@@ -156,7 +151,7 @@ func (m *Manager) refresh() error {
 	info, err := os.Lstat(m.path)
 	if errors.Is(err, os.ErrNotExist) {
 		m.info = nil
-		m.stored, m.current = Config{}, Config{}
+		m.current = Config{}
 		m.effective = m.defaults
 		m.revision = ""
 		return nil
@@ -170,23 +165,29 @@ func (m *Manager) refresh() error {
 	if m.info != nil && os.SameFile(info, m.info) && info.ModTime() == m.info.ModTime() && info.Size() == m.info.Size() {
 		return nil
 	}
-	b, err := read(m.path, MaxRequest)
+	if info.Size() > MaxRequest {
+		return Invalid
+	}
+	f, err := os.Open(m.path)
 	if err != nil {
 		return err
 	}
+	defer f.Close()
+	digest := sha256.New()
+	input := &io.LimitedReader{R: f, N: MaxRequest + 1}
 	var saved *Config
-	decoder := json.NewDecoder(bytes.NewReader(b))
+	decoder := json.NewDecoder(io.TeeReader(input, digest))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&saved) != nil || saved == nil || decoder.Decode(new(any)) != io.EOF {
+	if decoder.Decode(&saved) != nil || saved == nil || decoder.Decode(new(any)) != io.EOF || input.N == 0 {
 		return Invalid
 	}
 	c := *saved
 	if normalize(&c, Config{}) != nil {
 		return Invalid
 	}
-	m.stored, m.current = *saved, c
+	m.current = c
 	m.effective = m.defaults.with(c)
-	m.info, m.revision = info, fmt.Sprintf("%x", sha256.Sum256(b))
+	m.info, m.revision = info, fmt.Sprintf("%x", digest.Sum(nil))
 	return nil
 }
 
@@ -249,22 +250,6 @@ func (m *Manager) Save(c Config, revision string) error {
 		return Conflict
 	}
 	if err := normalize(&c, m.current); err != nil {
-		return err
-	}
-	// Keep the original validated bytes for unchanged artwork. Repeated
-	// text edits must not recompress the previous JPEG on each save.
-	if bytes.Equal(c.Logo, m.current.Logo) {
-		c.Logo = m.stored.Logo
-	}
-	if bytes.Equal(c.Background, m.current.Background) {
-		c.Background = m.stored.Background
-	}
-	if bytes.Equal(c.Preview, m.current.Preview) {
-		c.Preview = m.stored.Preview
-	}
-	// Check that the serialized settings can also be loaded by the reader.
-	check := c
-	if err := normalize(&check, m.stored); err != nil {
 		return err
 	}
 	b, err := json.Marshal(c)

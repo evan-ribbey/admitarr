@@ -32,7 +32,7 @@ services:
     <<: *runtime
     network_mode: host
     restart: unless-stopped
-    mem_limit: 128m
+    mem_limit: 256m
     cpus: 0.5
     volumes:
       - ./data:/data
@@ -45,6 +45,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      GOMEMLIMIT: 176MiB
       <<: [*origins, *brand]
       ADMITARR_JELLYFIN_ROUTE: "${ADMITARR_TAILSCALE_FILE:+tailscale}"
       ADMITARR_JELLYFIN_KEY_FILE: "${ADMITARR_TAILSCALE_FILE:+/run/secrets/jellyfin}"
@@ -63,7 +64,7 @@ services:
     command: ["admin"]
     network_mode: host
     restart: unless-stopped
-    mem_limit: 128m
+    mem_limit: 512m
     cpus: 0.5
     healthcheck:
       test: ["CMD", "/admitarr", "admin-healthcheck"]
@@ -84,6 +85,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      GOMEMLIMIT: 360MiB
       <<: *brand
       ADMITARR_OPERATOR_KEY_FILE: "${ADMITARR_ADMIN_PROVISION_FILE:+/run/secrets/operator}"
       ADMITARR_POCKET_GROUP_ID: "${ADMITARR_ADMIN_PROVISION_FILE:+${ADMITARR_POCKET_GROUP_ID:-}}"

@@ -189,7 +189,11 @@ func (c Console) Handler() (http.Handler, error) {
 				http.NotFound(w, r)
 				return
 			}
+			// Only authenticated branding transfers need time for a large upload.
+			controller := http.NewResponseController(w)
+			_ = controller.SetWriteDeadline(time.Now().Add(3 * time.Minute))
 			if r.URL.Path == "/branding/save" {
+				_ = controller.SetReadDeadline(time.Now().Add(2 * time.Minute))
 				var in *struct {
 					Overrides *branding.Config
 					Revision  string
@@ -203,7 +207,7 @@ func (c Console) Handler() (http.Handler, error) {
 				switch err := c.Brand.Save(*in.Overrides, in.Revision); err {
 				case nil:
 				case branding.Invalid:
-					http.Error(w, "Use single-line text and PNG or JPEG images within the size limits.", 400)
+					http.Error(w, "Use single-line text and supported images up to 10 MiB each.", 400)
 					return
 				case branding.Conflict:
 					http.Error(w, "Settings changed. Close and reopen the editor.", 409)

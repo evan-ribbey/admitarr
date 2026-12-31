@@ -326,6 +326,7 @@ async function start() {
 }
 const editor = $("editor");
 const form = $("branding");
+const artworkTypes = ".png,.jpg,.jpeg,.svg,.webp,.gif,.avif,.ico,.heic";
 const images = {Logo:"Logo", Background:"Background", Preview:"Link preview"};
 let draft;
 function sample() {
@@ -344,7 +345,7 @@ function populate() {
     const row = node("label", label);
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/png,image/jpeg";
+    input.accept = artworkTypes;
     input.name = name;
     const state = node("small", draft.Overrides[name] ? "Uploaded image" : "Using server default");
     row.append(input, state);
@@ -388,8 +389,8 @@ $("defaults").onclick = () => {
   $("brand-error").textContent = "Save to restore server defaults, or close to cancel.";
 };
 function readImage(file) {
-  if (file.size > 512 * 1024 || !file.size || !["image/png","image/jpeg"].includes(file.type))
-    throw Error("Choose a PNG or JPEG up to 512 KiB.");
+  if (!file.size || file.size > 10 * 1024 * 1024)
+    throw Error("Choose a nonempty image up to 10 MiB.");
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(",")[1]);

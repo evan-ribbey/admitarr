@@ -73,12 +73,14 @@ func (a App) Handler() http.Handler {
 					data = fallback
 				}
 			}
-			mime := http.DetectContentType(data)
-			if mime != "image/png" && mime != "image/jpeg" {
+			mime := branding.ImageType(data)
+			if mime == "" {
 				http.NotFound(w, r)
 				return
 			}
 			w.Header().Set("Content-Type", mime)
+			// Keep even directly navigated SVGs isolated from the guest and admin origins.
+			w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'")
 			http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 		})
 	}

@@ -11,7 +11,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 128m
+    mem_limit: 512m
     cpus: 0.5
     healthcheck:
       test: ["CMD", "/admitarr", "admin-healthcheck"]
@@ -26,6 +26,7 @@ services:
         bind:
           create_host_path: false
     environment:
+      GOMEMLIMIT: 360MiB
       ADMITARR_URL: ${ADMITARR_URL:?Set the public HTTPS origin}
       ADMITARR_ADMIN_KEY_FILE: /run/secrets/admin
       ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"

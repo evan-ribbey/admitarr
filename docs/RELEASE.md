@@ -8,7 +8,7 @@ For a pinned deployment, verify the release and copy the **multi-platform index 
 
 ## Verify release assets
 
-For v0.1.0, the original attested files record the launch name `admitarr-server`. The same image is available at `ghcr.io/evan-ribbey/admitarr` with the identical index digest. Use the current Compose examples and the canonical name below.
+The signed v0.1.0 metadata records the retired launch package. Pull `ghcr.io/evan-ribbey/admitarr` using the verified index digest below. If you use the v0.1.0 Compose templates, replace the old image name in each service and keep the digest unchanged.
 
 Choose a completed build from [GitHub Releases](https://github.com/evan-ribbey/admitarr/releases). Check out the corresponding tag in a separate directory. Confirm the revision in the [Release workflow](https://github.com/evan-ribbey/admitarr/actions/workflows/release.yml) matches your checkout.
 

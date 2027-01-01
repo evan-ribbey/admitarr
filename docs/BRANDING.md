@@ -2,11 +2,11 @@
 
 # Make invitations feel familiar
 
-**Available in v0.2.0-rc.2.** Follow the [RC2 upgrade guide](RELEASE.md#testing-rc2) to try these settings. The v0.1.0 image ignores them.
+**Available in v0.2.0-rc.3.** Follow the [RC3 upgrade guide](RELEASE.md#testing-rc3) to try these settings. The v0.1.0 image ignores them.
 
 ## Reuse Pocket ID branding
 
-**New in RC2.** It defaults to off. To enable it, add this line to `.env`.
+Automatic sync is off by default. To enable it, add this line to `.env`.
 
 ```dotenv
 ADMITARR_BRAND_FROM_POCKET_ID=true
@@ -69,7 +69,7 @@ ADMITARR_BRAND_LIBRARY="Choose Movies or Shows to start watching."
 
 ## Image formats and size
 
-**After RC2** each image can be up to **10 MiB** with no separate pixel limit. RC2 itself accepts only PNG and JPEG up to 512 KiB, 2400 pixels per side and 2.4 megapixels total.
+**In RC3** each image can be up to **10 MiB** with no separate pixel limit. RC2 itself accepts only PNG and JPEG up to 512 KiB, 2400 pixels per side and 2.4 megapixels total.
 
 Admitarr accepts Pocket ID’s PNG, JPEG, SVG, WebP, GIF and AVIF artwork, plus ICO and older HEIC assets. Browsers and messaging apps decide what they can display. HEIC support varies. For the widest link preview support, choose a dedicated PNG or JPEG without changing your Pocket ID background.
 

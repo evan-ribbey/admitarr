@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Wrap the wizard steps and dashboard filters on narrow screens when guests or admins enlarge text.
 - Keep keyboard focus near the last dashboard action after editing settings, creating or revoking an invitation, or refreshing the list. Announce dashboard updates and make the Pocket ID retry action reachable directly from the new instructions.
 - Document the v0.1.0 host migration and add an optional cross-version provisioning rehearsal to the browser pilot.
 

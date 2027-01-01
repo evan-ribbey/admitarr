@@ -32,7 +32,7 @@ article{
 h1{font-size:clamp(32px,3.5vw,43px);line-height:1.1;letter-spacing:-.045em;margin:0;font-weight:760;overflow-wrap:anywhere}
 h1:focus{outline:none}
 p,footer{color:var(--muted);white-space:pre-line;overflow-wrap:anywhere;margin:14px 0 0}
-#steps{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 30px}
+#steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0 0 30px}
 #steps li{flex:1;color:var(--muted);font-weight:620;font-size:13px;padding-top:7px;border-top:4px solid var(--line)}
 #steps .done{border-color:var(--good);color:var(--good)}
 #steps .skipped{border-color:var(--edge);border-top-style:dashed}

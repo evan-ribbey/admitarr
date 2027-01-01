@@ -47,3 +47,21 @@ def check_theme(panel, guest, welcome, seerr):
         check(private, "dark", "dark")
     private.close()
     print("Guest, admin and Seerr theme checks passed")
+
+
+def check_large_labels(page, selector):
+    # Double text independently of the viewport. The guest card hides
+    # overflow, so checking only document width would miss clipped steps.
+    assert page.locator(selector).evaluate("""bar => {
+        const items = [...bar.querySelectorAll('*')];
+        const sizes = items.map(item => parseFloat(getComputedStyle(item).fontSize));
+        const original = items.map(item => item.style.fontSize);
+        try {
+            items.forEach((item, i) => item.style.fontSize = 2*sizes[i] + 'px');
+            return bar.scrollWidth <= bar.clientWidth &&
+                document.documentElement.scrollWidth <= innerWidth &&
+                items.every(item => item.scrollWidth <= item.clientWidth + 1);
+        } finally {
+            items.forEach((item, i) => item.style.fontSize = original[i]);
+        }
+    }""")

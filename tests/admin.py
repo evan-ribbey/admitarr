@@ -9,6 +9,7 @@ import time
 from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright, expect
+from theme import check_large_labels
 
 
 def check(browser, width):
@@ -21,6 +22,7 @@ def check(browser, width):
     page.click("#login button")
     expect(page.locator("#invalidate")).to_be_hidden()
     expect(page.locator("#search")).to_be_focused()
+    check_large_labels(page, "#filters")
     page.focus("#refresh")
     page.keyboard.press("Enter")
     expect(page.locator("#refresh")).to_be_focused()

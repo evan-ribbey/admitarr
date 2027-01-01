@@ -15,7 +15,7 @@ import time
 from contextlib import ExitStack, closing
 
 from playwright.sync_api import sync_playwright
-from theme import check_theme
+from theme import check_large_labels, check_theme
 
 BINARY = str(Path(sys.argv[1]).resolve())
 UID = "12345678123412341234123456789abc"
@@ -329,6 +329,8 @@ def run(tmp, stack):
             page.locator('[aria-current="step"]').filter(has_text=step).wait_for()
         for width in (320, 375, 768, 1280, 375):
             page.set_viewport_size(dict(width=width, height=812))
+            if step and width == 320:
+                check_large_labels(page, "#steps")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert page.evaluate("""Array.from(document.querySelectorAll('button,a,input,summary'))
                 .every(el => !el.getClientRects().length || el.getBoundingClientRect().height >= 44)""")

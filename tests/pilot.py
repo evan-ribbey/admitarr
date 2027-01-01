@@ -15,7 +15,7 @@ import time
 from contextlib import ExitStack, closing
 
 from playwright.sync_api import sync_playwright
-from theme import check_theme
+from theme import check_large_labels, check_theme
 
 BINARY = str(Path(sys.argv[1]).resolve())
 UID = "12345678123412341234123456789abc"
@@ -208,8 +208,8 @@ def run(tmp, stack):
                ADMITARR_POCKET_KEY_FILE=fixture("reader"), ADMITARR_LOOPBACK_ONLY="true")
     logs = stack.enter_context((tmp/"log").open("wb"))
 
-    def cli(*args, **extra):
-        return sp.check_output([BINARY, *args], env={**env, **extra}, stderr=logs).decode().strip()
+    def cli(*args, binary=BINARY, **extra):
+        return sp.check_output([binary, *args], env={**env, **extra}, stderr=logs).decode().strip()
 
     def start(command, health, **extra):
         proc = sp.Popen([BINARY, command], env={**env, **extra}, stdout=logs, stderr=logs)
@@ -227,10 +227,13 @@ def run(tmp, stack):
                 time.sleep(.1)
         raise RuntimeError("Health check timed out")
 
+    # Exercise an encrypted invitation issued by an older build before
+    # booting the candidate. Never run old and new writers together.
+    issuer = str(Path(sys.argv[2]).resolve()) if len(sys.argv) == 3 else BINARY
+    url = cli("provision", "-username", "guest", "-first", "Alex", ADMITARR_OPERATOR_KEY_FILE=fixture("operator"),
+              ADMITARR_POCKET_GROUP_ID=GROUP, binary=issuer)
     stop = start("serve", "healthcheck", ADMITARR_BRAND_FROM_POCKET_ID="true")
     start("seerr-bridge", "bridge-healthcheck")
-    url = cli("provision", "-username", "guest", "-first", "Alex", ADMITARR_OPERATOR_KEY_FILE=fixture("operator"),
-              ADMITARR_POCKET_GROUP_ID=GROUP)
     assert "credential present: false" in cli("doctor", account["id"])
     browser = stack.enter_context(sync_playwright()).chromium.launch(
         executable_path=os.getenv("CHROMIUM_BIN"))
@@ -326,6 +329,8 @@ def run(tmp, stack):
             page.locator('[aria-current="step"]').filter(has_text=step).wait_for()
         for width in (320, 375, 768, 1280, 375):
             page.set_viewport_size(dict(width=width, height=812))
+            if step and width == 320:
+                check_large_labels(page, "#steps")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert page.evaluate("""Array.from(document.querySelectorAll('button,a,input,summary'))
                 .every(el => !el.getClientRects().length || el.getBoundingClientRect().height >= 44)""")
@@ -347,8 +352,11 @@ def run(tmp, stack):
     capture("passkey", "light")
     # A blocked first popup must not consume the only copy of the handoff.
     page.evaluate("window.savedOpen = window.open; window.open = () => null")
-    text("Set up Pocket ID", exact=True).click()
+    text("Set up Pocket ID", exact=True).press("Enter")
     text("Try opening setup again", exact=True).wait_for()
+    assert page.locator("h1").evaluate("el => el === document.activeElement")
+    page.keyboard.press("Tab")
+    assert text("Try opening setup again", exact=True).evaluate("el => el === document.activeElement")
     assert LOGIN not in page.content() + page.evaluate("JSON.stringify([history.state,localStorage,sessionStorage])")
     page.evaluate("window.open = window.savedOpen; delete window.savedOpen")
     with ctx.expect_page() as pocket:

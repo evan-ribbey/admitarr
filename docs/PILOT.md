@@ -30,6 +30,15 @@ CGO_ENABLED=0 go build -o "$work/admitarr" ./cmd/admitarr
 "$work/venv/bin/python" tests/admin.py "$work/admitarr"
 ```
 
+To check a direct upgrade, pass a second trusted binary to the same pilot. The older CLI issues the first provisioning link using the disposable Pocket ID service. The current build then opens the existing snapshot, redeems the link and runs the remaining browser checks. For example, from a checkout with the v0.1.0 tag and the tools above installed, run the following.
+
+```sh
+mkdir "$work/old"
+git archive v0.1.0 | tar -x -C "$work/old"
+(cd "$work/old" && CGO_ENABLED=0 go build -o "$work/previous" ./cmd/admitarr)
+"$work/venv/bin/python" tests/pilot.py "$work/admitarr" "$work/previous"
+```
+
 <details>
 <summary>What the browser rehearsal covers</summary>
 

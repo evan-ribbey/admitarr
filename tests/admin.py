@@ -9,6 +9,7 @@ import time
 from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright, expect
+from theme import check_large_labels
 
 
 def check(browser, width):
@@ -20,12 +21,19 @@ def check(browser, width):
     page.fill("#key", key)
     page.click("#login button")
     expect(page.locator("#invalidate")).to_be_hidden()
-    page.click("#customize")
+    expect(page.locator("#search")).to_be_focused()
+    check_large_labels(page, "#filters")
+    page.focus("#refresh")
+    page.keyboard.press("Enter")
+    expect(page.locator("#refresh")).to_be_focused()
+    page.focus("#customize")
+    page.keyboard.press("Enter")
     page.locator("#branding summary").last.click()
     assert page.locator("#editor").evaluate("el => el.scrollWidth <= el.clientWidth")
     page.fill("#branding [name=Site]", "Test cinema")
     expect(page.locator("#sample-title")).to_contain_text("Test cinema")
-    page.click("#dismiss")
+    page.keyboard.press("Escape")
+    expect(page.locator("#customize")).to_be_focused()
     page.click("#create")
     assert page.locator("#mode option").nth(1).evaluate("(option) => option.disabled")
     page.fill("[name=Name]", "<b>Test</b>")
@@ -34,6 +42,7 @@ def check(browser, width):
     assert page.input_value("#link").startswith(env["ADMITARR_URL"] + "/#")
     page.click("#close")
     expect(page.locator(".row strong")).to_have_text("<b>Test</b>")
+    expect(page.locator("#create")).to_be_focused()
     assert not page.input_value("#link")
     assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
     if os.environ.get("RUNNER_TEMP"):
@@ -45,6 +54,7 @@ def check(browser, width):
     page.click("#revoke")
     page.click("#apply")
     expect(page.locator(".row")).to_have_count(0)
+    expect(page.locator("#search")).to_be_focused()
     page.click("#lock")
     expect(page.locator("#login")).to_be_visible()
     assert not page.input_value("#key")
@@ -73,6 +83,7 @@ def check_artwork(browser):
         with page.expect_response(origin + "/branding/save") as response:
             page.click("#branding button.primary")
         expect(page.locator("#editor")).to_be_hidden()
+        expect(page.locator("#customize")).to_be_focused()
         assert response.value.json() is True
         return response.value.request.post_data_json
 

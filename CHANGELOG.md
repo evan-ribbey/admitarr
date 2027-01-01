@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Wrap the wizard steps and dashboard filters on narrow screens when guests or admins enlarge text.
+- Keep keyboard focus near the last dashboard action after editing settings, creating or revoking an invitation, or refreshing the list. Announce dashboard updates and make the Pocket ID retry action reachable directly from the new instructions.
+- Document the v0.1.0 host migration and add an optional cross-version provisioning rehearsal to the browser pilot.
+
 ## v0.2.0-rc.3
 
 Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3` to try this candidate. The stable image remains on v0.1.0. From RC2, keep your existing `.env` and invitation data. See the [RC3 upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.3/docs/RELEASE.md#testing-rc3).

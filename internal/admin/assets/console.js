@@ -85,6 +85,7 @@ async function run(output, fn) {
   if (working) return;
   if (!key && output !== $("error")) return;
   const started = generation;
+  const focused = document.activeElement;
   working = true;
   output.textContent = "";
   const controls = [...document.querySelectorAll("button:enabled:not(#lock):not(nav button)")];
@@ -101,6 +102,10 @@ async function run(output, fn) {
     working = false;
     if (started === generation) controls.forEach(b => b.disabled = false);
     $("prune").disabled = !rows.some(row => row.Status === "Expired");
+    // Disabling a focused button drops keyboard focus. Restore it only if
+    // the session is unchanged and the user hasn't moved to another control.
+    if (started === generation && document.activeElement === document.body &&
+        controls.includes(focused)) focused.focus();
   }
 }
 function display() {
@@ -200,7 +205,9 @@ modal.onclose = () => {
   if (issued) {
     $("search").value = "";
     filter = "All";
-    run($("notice"), refresh);
+    run($("notice"), refresh).then(() => {
+      if (key && document.activeElement === document.body) $("create").focus();
+    });
   }
 };
 function switchMode() {
@@ -262,6 +269,8 @@ $("apply").onclick = () => run($("problem"), async () => {
   const result = await task();
   if (!key) return;
   modal.close();
+  // The invitation row is about to disappear.
+  $("search").focus();
   await refresh().catch(() => { $("notice").textContent = "Removed. Refresh to update the list."; });
   if (!$("notice").textContent) $("notice").textContent = "Invitations removed · " + result.removed;
 });
@@ -381,6 +390,9 @@ $("customize").onclick = () => run($("notice"), async () => {
 editor.oncancel = e => { if (working) e.preventDefault(); };
 $("dismiss").onclick = () => editor.close();
 editor.onclose = () => {
+  if (key && !editor.open && (document.activeElement === document.body || editor.contains(document.activeElement))) {
+    $("customize").focus();
+  }
   draft = null;
   form.reset();
   $("uploads").replaceChildren();

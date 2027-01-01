@@ -2,6 +2,8 @@
 
 # Before making Admitarr public
 
+Admitarr is public. This checklist covers initial publication. For subsequent releases, follow the [release procedure](RELEASE.md).
+
 Review the exact candidate commit. Approve source visibility, container distribution and production deployment separately. Keep checks with personal details, operational identifiers or unredacted logs private.
 
 ## Source and repository

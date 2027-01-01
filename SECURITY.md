@@ -1,6 +1,8 @@
 # Security policy
 
-Report issues against the latest stable release and include the exact revision.
+## Supported versions
+
+Security fixes target the latest stable release. Please also report issues in the current release candidate. Include the exact version or revision in your report. Older versions may require an upgrade to receive a fix.
 
 ## Reporting a problem
 

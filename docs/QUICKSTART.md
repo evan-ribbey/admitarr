@@ -13,7 +13,7 @@ Start with an existing Pocket ID user. Compose pulls the prebuilt stable image f
 - A free loopback port for each [enabled service](PLAN.md#processes-and-ports). The host defaults use 8484 and 8487.
 
 > [!IMPORTANT]
-> **Already deployed?** Keep your existing files and follow the [upgrade guide](RELEASE.md#upgrade-and-rollback). The download commands are for new installations.
+> **Already deployed?** Keep your existing files and follow the [0.2 migration steps](RELEASE.md#upgrading-to-02) or [routine upgrade guide](RELEASE.md#upgrade-and-rollback). The download commands are for new installations.
 
 ## 1. Prepare the host
 

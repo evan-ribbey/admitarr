@@ -37,22 +37,24 @@ func (a App) tvAction(w http.ResponseWriter, r *http.Request, row store.Invite, 
 		w.WriteHeader(409)
 		return
 	}
-	if err != nil {
-		// A retry must not silently keep observing an earlier code.
-		if row.TV != nil {
-			_, _ = a.DB.UpdateTV(row, key, nil, false)
+	if err == nil {
+		updated, err := a.DB.UpdateTV(row, key, next, connected)
+		if err == nil {
+			a.progress(w, updated)
+			return
 		}
-		w.WriteHeader(424)
-		return
+		if errors.Is(err, store.TVConflict) {
+			w.WriteHeader(http.StatusFailedDependency)
+			return
+		}
+		if !errors.Is(err, store.ErrCapacity) {
+			fail(w, err)
+			return
+		}
 	}
-	updated, err := a.DB.UpdateTV(row, key, next, connected)
-	if errors.Is(err, store.TVConflict) {
-		w.WriteHeader(424)
-		return
+	// A failed retry or a full snapshot must not keep observing an older code.
+	if row.TV != nil {
+		_, _ = a.DB.UpdateTV(row, key, nil, false)
 	}
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	a.progress(w, updated)
+	w.WriteHeader(http.StatusFailedDependency)
 }

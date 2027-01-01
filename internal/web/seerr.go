@@ -64,6 +64,8 @@ func (a App) seerrAction(w http.ResponseWriter, r *http.Request) {
 	}
 	nonce, e := a.DB.Seerr(id, key, a.Seerr, in.Report)
 	switch {
+	case errors.Is(e, store.ErrCapacity):
+		w.WriteHeader(http.StatusFailedDependency)
 	case errors.Is(e, store.WrongIdentity):
 		w.WriteHeader(422)
 	case errors.Is(e, store.AttemptExpired):

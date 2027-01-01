@@ -189,23 +189,53 @@ func (c Console) Handler() (http.Handler, error) {
 				http.NotFound(w, r)
 				return
 			}
-			// Only authenticated branding transfers need time for a large upload.
-			controller := http.NewResponseController(w)
-			_ = controller.SetWriteDeadline(time.Now().Add(3 * time.Minute))
 			if r.URL.Path == "/branding/save" {
-				_ = controller.SetReadDeadline(time.Now().Add(2 * time.Minute))
+				// Limit extended deadlines to authenticated uploads. In-memory
+				// handlers without a network connection have no deadlines.
+				ctrl := http.NewResponseController(w)
+				now := time.Now()
+				for _, err := range []error{
+					ctrl.SetReadDeadline(now.Add(2 * time.Minute)),
+					ctrl.SetWriteDeadline(now.Add(3 * time.Minute)),
+				} {
+					if err != nil && !errors.Is(err, http.ErrNotSupported) {
+						http.Error(w, "Could not prepare upload. Please try again.", 503)
+						return
+					}
+				}
 				var in *struct {
 					Overrides *branding.Config
+					Clear     branding.ImageFlags
 					Revision  string
 				}
 				decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, branding.MaxRequest))
 				decoder.DisallowUnknownFields()
-				if decoder.Decode(&in) != nil || in == nil || in.Overrides == nil || decoder.Decode(new(any)) != io.EOF {
-					http.Error(w, "Check your text and image sizes.", 400)
+				err := decoder.Decode(&in)
+				if err == nil {
+					switch err = decoder.Decode(new(any)); err {
+					case io.EOF:
+						err = nil
+					case nil:
+						err = branding.Invalid
+					}
+				}
+				if err != nil || in == nil || in.Overrides == nil {
+					var timeout interface{ Timeout() bool }
+					var large *http.MaxBytesError
+					switch {
+					case errors.As(err, &timeout) && timeout.Timeout():
+						http.Error(w, "Upload timed out. Try a faster connection or save one image at a time.", 408)
+					case errors.As(err, &large):
+						http.Error(w, "Upload too large. Use images up to 10 MiB each.", 413)
+					default:
+						http.Error(w, "Check your text and image sizes.", 400)
+					}
 					return
 				}
-				switch err := c.Brand.Save(*in.Overrides, in.Revision); err {
+				switch err := c.Brand.Edit(*in.Overrides, in.Revision, in.Clear); err {
 				case nil:
+					respond(w, true)
+					return
 				case branding.Invalid:
 					http.Error(w, "Use single-line text and supported images up to 10 MiB each.", 400)
 					return
@@ -285,6 +315,10 @@ func (c Console) action(w http.ResponseWriter, r *http.Request, in input) {
 			return
 		}
 		token, err := c.DB.CreatePinned(in.Name, in.PocketID, pin, 72*time.Hour)
+		if errors.Is(err, store.ErrCapacity) {
+			http.Error(w, "Not enough invitation storage. Clear expired invitations and try again.", 409)
+			return
+		}
 		if err != nil {
 			fail()
 			return
@@ -300,7 +334,10 @@ func (c Console) action(w http.ResponseWriter, r *http.Request, in input) {
 			return
 		}
 		user := pocket.NewUser{Username: in.Username, First: in.First, Last: in.Last, Email: in.Email, Group: c.Group}
-		if c.DB.PreflightEnrollment(user.Display(), user.Username, c.Operator.Origin) != nil {
+		if err := c.DB.PreflightEnrollment(user.Display(), user.Username, c.Operator.Origin); errors.Is(err, store.ErrCapacity) {
+			http.Error(w, "Not enough invitation storage. Clear expired invitations and try again. No account was created.", 409)
+			return
+		} else if err != nil {
 			http.Error(w, "Could not save a new invitation. Check storage and clear expired invitations. No account was created.", 500)
 			return
 		}

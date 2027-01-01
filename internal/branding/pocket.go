@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
 	"log"
 	"net/http"
 	"net/url"
@@ -100,23 +99,22 @@ func (p pocketSource) artwork(ctx context.Context, old []byte, paths ...string) 
 	failed := false
 	for _, path := range paths {
 		b, err := p.read(ctx, "/api/application-assets/"+path, MaxImage)
-		if err != nil {
-			failed = true
+		if err == nil && b == nil {
+			// A confirmed 404 allows the next candidate to become the default.
 			continue
 		}
-		if b == nil {
-			continue
+		if err == nil {
+			if clean, err := artwork(b); err == nil {
+				// A cold start may use a fallback while retrying the preferred asset.
+				return clean, !failed
+			}
 		}
-		if clean, err := artwork(b); err == nil {
-			return clean, true
+		if len(old) != 0 {
+			return old, false
 		}
 		failed = true
 	}
-	// A missing upload removes stale artwork. Preserve it on a transient error.
-	if failed {
-		return old, false
-	}
-	return nil, true
+	return nil, !failed
 }
 
 func (m *Manager) syncOnce(ctx context.Context, p pocketSource, images bool) error {

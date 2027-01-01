@@ -82,3 +82,47 @@ func TestPocketArtworkLimit(t *testing.T) {
 		t.Fatal("request limit too small")
 	}
 }
+
+func TestJPEGOrientation(t *testing.T) {
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 64, 32)), nil); err != nil {
+		t.Fatal(err)
+	}
+	withAPP1 := func(payload string) []byte {
+		b := []byte{0xff, 0xd8, 0xff, 0xe1, 0, byte(len(payload) + 2)}
+		b = append(b, payload...)
+		return append(b, jpg.Bytes()[2:]...)
+	}
+	// Little-endian TIFF with a non-default offset, a preceding tag, and
+	// sensitive text. Only the orientation should survive the first pass.
+	const prefix = "Exif\x00\x00II*\x00\x0a\x00\x00\x00xx\x02\x00" +
+		"\x0e\x01\x02\x00\x08\x00\x00\x00\x28\x00\x00\x00" +
+		"\x12\x01\x03\x00\x01\x00\x00\x00"
+	const suffix = "\x00\x00\x00\x00private\x00"
+	for n := byte(2); n <= 8; n++ {
+		b := withAPP1(prefix + string([]byte{n, 0, 0, 0}) + suffix)
+		got, err := artwork(b)
+		if err != nil || len(got) != jpg.Len()+36 || !bytes.Equal(got[38:], jpg.Bytes()[2:]) || bytes.Contains(got, []byte("private")) || got[31] != n {
+			t.Fatalf("orientation %d: did not retain just the orientation and original image", n)
+		}
+		// The canonical output is big endian. Reading it from disk again must
+		// not alter the tag, grow the image, or recompress the frame.
+		reloaded, err := artwork(got)
+		if err != nil || !bytes.Equal(reloaded, got) {
+			t.Fatalf("orientation %d changed on reload", n)
+		}
+	}
+	for _, payload := range []string{
+		"Exif\x00\x00II*\x00\xff\xff\xff\xff",
+		"Exif\x00\x00MM\x00*\x00\x00\x00\x08\xff\xff",
+		prefix + "\x06\x00\x00\x00",
+		prefix + "\x01\x00\x00\x00" + suffix,
+		prefix + "\x00\x00\x00\x00" + suffix,
+		prefix + "\x09\x00\x00\x00" + suffix,
+	} {
+		got, err := artwork(withAPP1(payload))
+		if err != nil || !bytes.Equal(got, jpg.Bytes()) {
+			t.Fatal("unneeded or malformed metadata was not removed")
+		}
+	}
+}

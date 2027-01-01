@@ -105,7 +105,8 @@
     </fieldset>
     <fieldset id="fresh" disabled hidden>
       <p>Admitarr will create a standard Pocket ID account, add it to the guest group and generate a one-time sign-in link. Share the invitation yourself, even if you enter an email address.</p>
-      <label>Username<input required name="Username" maxlength="50" autocapitalize="none"></label>
+      <label>Username<input required name="Username" maxlength="50" autocapitalize="none" pattern="[a-zA-Z0-9]([a-zA-Z0-9_.@\-]*[a-zA-Z0-9])?" aria-describedby="username-help"></label>
+      <small id="username-help">Start and end with a letter (A–Z or a–z) or number. Inside, you can also use periods, underscores, @ and hyphens.</small>
       <div class="line"><label>First name<input name="First" maxlength="50"></label><label>Last name<input name="Last" maxlength="50"></label></div>
       <label>Email (optional)<input name="Email" type="email" maxlength="254"></label>
       <label>Link lifetime in minutes (1,440 is one day)<input name="Minutes" type="number" min="1" max="4320" required value="240"></label>

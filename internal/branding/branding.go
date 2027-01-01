@@ -27,10 +27,15 @@ type Config struct {
 	Logo, Background, Preview []byte
 }
 
+// The editor needs to know which files exist, never their base64 contents.
+type ImageFlags struct {
+	Logo, Background, Preview bool
+}
+
 type Settings struct {
-	Defaults  Text
-	Overrides Config
-	Revision  string
+	Defaults, Overrides Text
+	Images              ImageFlags
+	Revision            string
 }
 
 type Manager struct {
@@ -237,10 +242,24 @@ func (m *Manager) Settings() (Settings, error) {
 	if err := m.refresh(); err != nil {
 		return Settings{}, err
 	}
-	return Settings{m.defaults.Text, m.current, m.revision}, nil
+	return Settings{
+		Defaults: m.defaults.Text, Overrides: m.current.Text, Revision: m.revision,
+		Images: ImageFlags{Logo: len(m.current.Logo) > 0, Background: len(m.current.Background) > 0, Preview: len(m.current.Preview) > 0},
+	}, nil
 }
 
+// Save replaces the entire configuration.
 func (m *Manager) Save(c Config, revision string) error {
+	return m.save(c, revision, nil)
+}
+
+// Edit replaces text but preserves existing images unless explicitly cleared
+// or replaced. Resolve unchanged bytes under the same lock as the revision.
+func (m *Manager) Edit(c Config, revision string, clear ImageFlags) error {
+	return m.save(c, revision, &clear)
+}
+
+func (m *Manager) save(c Config, revision string, clear *ImageFlags) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.refresh(); err != nil {
@@ -248,6 +267,24 @@ func (m *Manager) Save(c Config, revision string) error {
 	}
 	if m.revision != revision {
 		return Conflict
+	}
+	if clear != nil {
+		for _, img := range []struct {
+			dst      *[]byte
+			previous []byte
+			remove   bool
+		}{
+			{&c.Logo, m.current.Logo, clear.Logo},
+			{&c.Background, m.current.Background, clear.Background},
+			{&c.Preview, m.current.Preview, clear.Preview},
+		} {
+			if len(*img.dst) > 0 && img.remove {
+				return Invalid
+			}
+			if len(*img.dst) == 0 && !img.remove {
+				*img.dst = img.previous
+			}
+		}
 	}
 	if err := normalize(&c, m.current); err != nil {
 		return err

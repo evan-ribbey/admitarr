@@ -31,6 +31,8 @@ Admitarr reads public configuration and artwork from `ADMITARR_POCKET` over HTTP
 3. Set a welcome title and message. Add optional short notes for any step. The built-in instructions and safety reminders stay visible.
 4. Expand **Logo, background and link preview** to upload copies of your artwork. Check the sample title and message, then choose **Save guest settings**.
 
+The editor transfers only the files you change. To remove just the logo override, choose **Use default logo** and save. The background and link preview have separate controls. If another admin saves first, reopen the editor to see the latest settings before trying again.
+
 Changes apply to all invitations on the next page load. Existing links still work. Let anyone using a one-time sign-in link finish before refreshing. Everything you enter is public, including the step notes. Keep guest information, credentials and private links out.
 
 Dashboard values override environment defaults **per field**. Clear a field or choose **Use default** for an image to inherit its default. **Clear overrides → Save guest settings** resets everything. The dashboard writes `/data/branding/branding.json`. The Compose examples mount that directory read-only in the guest container. Back up the entire data directory.
@@ -71,9 +73,9 @@ ADMITARR_BRAND_LIBRARY="Choose Movies or Shows to start watching."
 
 Admitarr accepts Pocket ID’s PNG, JPEG, SVG, WebP, GIF and AVIF artwork, plus ICO and older HEIC assets. Browsers and messaging apps decide what they can display. HEIC support varies. For the widest link preview support, choose a dedicated PNG or JPEG without changing your Pocket ID background.
 
-Admitarr checks file contents and serves compressed images locally. SVGs are sandboxed. Scripts and external resources are blocked, so use self-contained SVGs. Treat all artwork as public, including embedded metadata. Admitarr removes common PNG and JPEG metadata but other formats may keep it.
+Admitarr checks file contents and serves compressed images locally. SVGs are sandboxed. Scripts and external resources are blocked, so use self-contained SVGs. Treat all artwork as public, including embedded metadata. Admitarr preserves JPEG orientation and removes common PNG and JPEG metadata. Other formats may keep it.
 
-The updated Compose examples allow 256 MiB for the wizard and 512 MiB for the dashboard. These are ceilings, not reservations. For an existing stack, copy the `mem_limit` and `GOMEMLIMIT` values for both services from the [example](../examples/compose.yaml) when using large images. A dashboard save with three maximum-size images takes about 40 MiB of JSON. If you set a proxy body limit, allow 41 MiB on the dashboard’s branding save route. Automatic sync does not send artwork through that route.
+The updated Compose examples allow 256 MiB for the wizard and 512 MiB for the dashboard. These are ceilings, not reservations. For an existing stack, copy the `mem_limit` and `GOMEMLIMIT` values for both services from the [example](../examples/compose.yaml) when using large images. A dashboard save with three maximum-size images takes about 40 MiB of JSON. If you set a proxy body limit, allow 41 MiB on the dashboard’s branding save route. The dashboard allows two minutes to receive a save. On slow connections, save one image at a time. Automatic sync does not send artwork through that route.
 
 ## Check a Messages preview
 

@@ -345,8 +345,14 @@ def run(tmp, stack):
     text("Continue setup", exact=True).click()
     layout("Passkey")
     capture("passkey", "light")
+    # A blocked first popup must not consume the only copy of the handoff.
+    page.evaluate("window.savedOpen = window.open; window.open = () => null")
+    text("Set up Pocket ID", exact=True).click()
+    text("Try opening setup again", exact=True).wait_for()
+    assert LOGIN not in page.content() + page.evaluate("JSON.stringify([history.state,localStorage,sessionStorage])")
+    page.evaluate("window.open = window.savedOpen; delete window.savedOpen")
     with ctx.expect_page() as pocket:
-        text("Set up Pocket ID").click()
+        text("Try opening setup again", exact=True).click()
     pocket.value.wait_for_load_state()
     assert pocket.value.url == env["ADMITARR_POCKET"]+"/lc/"+LOGIN
     pocket.value.close()
@@ -387,12 +393,43 @@ def run(tmp, stack):
     assert "progress=2/4" in cli("list")
     for device, code in [("Android TV", "523147"), ("Roku", "159753")]:
         page.get_by_placeholder("TV code").fill(code)
-        approval(page, "Review in Jellyfin", code)
+        if device == "Android TV":
+            page.evaluate("window.savedOpen = window.open; window.open = () => null")
+            text("Review in Jellyfin", exact=True).click()
+            text("Waiting for Quick Connect approval").wait_for()
+            assert field.input_value() == code
+            page.evaluate("window.open = window.savedOpen; delete window.savedOpen")
+        with page.expect_response(lambda r: r.url == welcome + "/api/advance" and
+                                  r.request.post_data_json["action"] == "tv-start"):
+            approval(page, "Review in Jellyfin", code)
         text("Waiting for Quick Connect approval").wait_for()
+        if device == "Android TV":
+            # Hold a poll in a second tab. Intercept its Skip so the real
+            # session stays on step 2 for the rest of the rehearsal.
+            second = ctx.new_page()
+            attempts = []
+
+            def skip_during_check(route):
+                attempts.append(route.request.post_data_json)
+                if len(attempts) == 1:
+                    second.get_by_text("Skip for now", exact=True).click()
+                    route.fulfill(status=202)
+                else:
+                    route.fulfill(status=424)
+
+            second.route(welcome + "/api/advance", skip_during_check)
+            second.goto(welcome)
+            second.get_by_text("We couldn’t check your TV.").wait_for()
+            assert attempts == [{"step": 2, "action": "tv-check"}, {"step": 2, "action": "skip"}]
+            second.close()
+            page.bring_to_front()
+        field.fill("333444")
         connect(device, "Jellyfin "+device, "quickconnect")
         text("Approved in Jellyfin.").wait_for()
+        assert field.input_value() == "333444" and field.evaluate("el => el === document.activeElement")
         page.reload()
         text("Approved in Jellyfin.").wait_for()
+        assert not field.input_value()
         assert "progress=2/4" in cli("list")
         sessions[-1]["LastActivityDate"] = now()
         text("Connect another TV").wait_for()
@@ -404,6 +441,36 @@ def run(tmp, stack):
     text("Sign in manually").click()
     text("Open Seerr", exact=True).wait_for()
     text("Sign in manually").click()
+    # Losing the helper after its handshake must leave a usable retry.
+    def open_helper():
+        with ctx.expect_page() as popup:
+            page.get_by_role("button", name="Connect Seerr").click()
+        return popup.value
+
+    interrupted = text("Seerr setup didn’t finish.")
+    closed = open_helper()
+    closed.get_by_text("Approve in Jellyfin", exact=True).wait_for()
+    closed.close()
+    interrupted.wait_for()
+    me = env["ADMITARR_SEERR"] + "/api/v1/auth/me"
+    ctx.route(me, lambda route: route.fulfill(status=503, json={"status": 503}))
+    failed = open_helper()
+    failed.get_by_text("Quick Connect didn’t finish.").wait_for()
+    interrupted.wait_for()
+    failed.close()
+    ctx.unroute(me)
+    timed_out = open_helper()
+    timed_out.get_by_text("Approve in Jellyfin", exact=True).wait_for()
+    page.evaluate("""() => {
+      const now = Date.now;
+      Date.now = () => now() + 301000;
+      window.dispatchEvent(new Event('focus'));
+      Date.now = now;
+    }""")
+    interrupted.wait_for()
+    timed_out.get_by_text("This setup attempt has ended.").wait_for()
+    timed_out.close()
+    assert "progress=3/4" in cli("list")
     with ctx.expect_page() as helper:
         page.get_by_role("button", name="Connect Seerr").click()
     approval(helper.value, "Approve in Jellyfin", "654321")
@@ -516,6 +583,7 @@ def run(tmp, stack):
     text("Back", exact=True).click()
     text("Open Pocket ID", exact=True).wait_for()
     assert not text("Set up Pocket ID", exact=True).count()
+    assert not text("Try opening setup again", exact=True).count()
     assert not leaks, sorted(set(leaks))
     assert not errors, errors
     print("Seerr, secret checks, revocation and shared browser passed")

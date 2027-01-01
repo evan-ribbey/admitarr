@@ -52,6 +52,46 @@ def check(browser, width):
     page.close()
 
 
+def check_artwork(browser):
+    page = browser.new_page()
+    page.goto(origin)
+    page.fill("#key", key)
+    page.click("#login button")
+
+    def open_editor(uploaded):
+        with page.expect_response(origin + "/branding") as response:
+            page.click("#customize")
+        assert len(response.value.body()) < 2048
+        assert response.value.json()["Images"]["Logo"] == uploaded
+        expect(page.locator("#editor")).to_be_visible()
+        details = page.locator("#branding details").last
+        if not details.evaluate("d => d.open"):
+            details.locator("summary").click()
+        expect(page.get_by_text("Use default logo")).to_be_visible(visible=uploaded)
+
+    def save():
+        with page.expect_response(origin + "/branding/save") as response:
+            page.click("#branding button.primary")
+        expect(page.locator("#editor")).to_be_hidden()
+        assert response.value.json() is True
+        return response.value.request.post_data_json
+
+    open_editor(False)
+    logo = Path(__file__).resolve().parents[1] / "docs/assets/social-preview.png"
+    page.set_input_files("#branding [name=Logo]", str(logo))
+    assert save()["Overrides"]["Logo"]
+    open_editor(True)
+    page.fill("#branding [name=Site]", "Just text")
+    text = save()
+    assert "Logo" not in text["Overrides"] and not text["Clear"]
+    open_editor(True)
+    page.get_by_text("Use default logo").click()
+    assert save()["Clear"] == {"Logo": True}
+    open_editor(False)
+    page.click("#dismiss")
+    page.close()
+
+
 def check_pagination(browser):
     # Simulate a large list without doing thousands of snapshot writes.
     page = browser.new_page(viewport={"width": 360, "height": 800})
@@ -95,8 +135,12 @@ def check_oidc(browser):
     expect(page.locator("#signin")).to_be_visible()
     session["expires"] = int(time.time()) + 300
     page.route(origin + "/list", lambda r: r.fulfill(json=dict(
-        rows=[], provision=False, welcome="https://example.org", version="test")))
-    page.route(origin + "/oidc/logout", lambda r: r.fulfill(json=True))
+        rows=[], provision=True, welcome="https://example.org", version="test")))
+    logouts = []
+    def logout(route):
+        logouts.append(route.request.url)
+        route.fulfill(json=True)
+    page.route(origin + "/oidc/logout", logout)
     page.reload()
     expect(page.locator("#dashboard")).to_be_visible()
     page.route(origin + "/oidc/invalidate", lambda r: r.fulfill(json=True))
@@ -121,6 +165,13 @@ def check_oidc(browser):
     expect(page.locator("#sample-title")).to_contain_text("Test cinema")
     page.click("#dismiss")
     page.click("#create")
+    page.select_option("#mode", "provision")
+    username = page.locator("[name=Username]")
+    for value, valid in [("_alex", False), ("sam!", False), ("a+b", False),
+                         ("a", True), ("alex.smith-2", True), ("a_b@example.net", True)]:
+        username.fill(value)
+        assert username.evaluate("e => e.checkValidity()") == valid
+    page.select_option("#mode", "invite")
     page.fill("[name=Name]", "Private guest")
     with page.expect_request(origin + "/invite"):
         page.click("#issue")
@@ -134,6 +185,20 @@ def check_oidc(browser):
     for selector in ("#search", "#link", "[name=Name]"):
         expect(page.locator(selector)).to_have_value("")
     expect(page.locator("#signin")).to_be_enabled()
+    assert not logouts
+    # An old tab expiring must not sign out a freshly authenticated tab.
+    page.reload()
+    expect(page.locator("#dashboard")).to_be_visible()
+    page.evaluate("deadline = Date.now() - 1000")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator("#dashboard")).to_be_hidden()
+    page.reload()
+    expect(page.locator("#dashboard")).to_be_visible()
+    assert not logouts
+    with page.expect_request(origin + "/oidc/logout"):
+        page.click("#lock")
+    expect(page.locator("#signin")).to_be_enabled()
+    assert len(logouts) == 1
     page.close()
 
 
@@ -162,6 +227,7 @@ with tempfile.TemporaryDirectory() as root, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_BIN"))
         for width in (360, 1200):
             check(browser, width)
+        check_artwork(browser)
         check_pagination(browser)
         check_oidc(browser)
         browser.close()

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -15,12 +16,15 @@ import (
 func (s Store) PreflightEnrollment(name, username, origin string) error {
 	return s.transaction(false, func(rows map[string]Invite) error {
 		id := rand.Text()
+		now := time.Now().UTC()
+		// Account for the longest RFC3339Nano timestamp the operator can write.
+		expires := now.Truncate(time.Second).Add(time.Hour + time.Nanosecond)
 		rows[id] = Invite{
 			ID: id, Name: name, JellyfinName: username, EnrollmentOrigin: origin,
-			PocketID: "00000000-0000-0000-0000-000000000000", Expires: time.Now().UTC(),
+			PocketID: "00000000-0000-0000-0000-000000000000", Expires: expires,
 			SessionHash: hash(id), GuideHash: hash(id),
 		}
-		return save(string(s), "", snapshot{1, rows})
+		return save(string(s), "", snapshot{1, rows}, reserve(rows, now))
 	})
 }
 
@@ -33,7 +37,7 @@ func (s Store) CreateEnrollment(name, username, uid, origin, code string, expire
 	key := make([]byte, 32)
 	rand.Read(key)
 	id := rand.Text()
-	r := Invite{JellyfinName: username, ID: id, Name: name, PocketID: uid, Expires: expires, EnrollmentOrigin: origin}
+	r := Invite{JellyfinName: username, ID: id, Name: name, PocketID: strings.ToLower(uid), Expires: expires, EnrollmentOrigin: origin}
 	box, e := newBox(key)
 	if e != nil {
 		return "", e

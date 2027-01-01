@@ -39,6 +39,9 @@ type auditWriter struct {
 	status int
 }
 
+// Allow http.ResponseController to reach the underlying connection deadlines.
+func (w *auditWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *auditWriter) WriteHeader(status int) {
 	w.status = status
 	w.ResponseWriter.WriteHeader(status)

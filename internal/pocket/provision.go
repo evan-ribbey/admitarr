@@ -42,9 +42,15 @@ func valid(s string, max int) bool {
 	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= max && strings.TrimSpace(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
 }
 
+// Match Pocket ID's username rule before attempting a remote account write.
+var username = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9_.@-]{0,48}[a-zA-Z0-9])?$`)
+
 func (n NewUser) validate() error {
-	if !UUID.MatchString(n.Group) || !valid(n.Username, 50) || n.Username == "" || strings.ContainsAny(n.Username, " /\\") || !valid(n.First, 50) || !valid(n.Last, 50) || !valid(n.Display(), 100) {
-		return errors.New("Check the guest group UUID and names. Use a username without spaces or slashes.")
+	if !username.MatchString(n.Username) {
+		return errors.New("Use 1 to 50 characters for the username. Start and end with a letter (A–Z) or number. You can also use . _ @ - in between.")
+	}
+	if !UUID.MatchString(n.Group) || !valid(n.First, 50) || !valid(n.Last, 50) || !valid(n.Display(), 100) {
+		return errors.New("Check the guest group UUID and names.")
 	}
 	if n.Email != "" {
 		addr, err := mail.ParseAddress(n.Email)

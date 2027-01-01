@@ -116,7 +116,9 @@ func (a App) Handler() http.Handler {
 	})
 }
 func fail(w http.ResponseWriter, e error) {
-	if errors.Is(e, store.ErrStepConflict) {
+	if errors.Is(e, store.ErrCapacity) {
+		w.WriteHeader(http.StatusInsufficientStorage)
+	} else if errors.Is(e, store.ErrStepConflict) {
 		w.WriteHeader(http.StatusConflict)
 	} else if errors.Is(e, store.Denied) {
 		w.WriteHeader(401)
@@ -148,7 +150,7 @@ func (a App) redeem(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookie, Value: session, Expires: expires, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	if code != "" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"code": code, "origin": a.Pocket.Origin})
+		json.NewEncoder(w).Encode(map[string]any{"code": code, "origin": a.Pocket.Origin, "remainingMs": time.Until(expires).Milliseconds()})
 		return
 	}
 	w.WriteHeader(204)
@@ -244,6 +246,10 @@ func (a App) status(w http.ResponseWriter, r *http.Request) {
 			attempt, _ = a.Observer.Start(ctx, row.JellyfinName, row.PinnedID)
 		}
 		row, e = a.DB.Advance(id, key, row.Step, evidence, attempt, matched)
+		if in.Action == "check" && errors.Is(e, store.ErrCapacity) {
+			w.WriteHeader(http.StatusFailedDependency)
+			return
+		}
 		if matched != "" && errors.Is(e, store.Denied) {
 			w.WriteHeader(424)
 			return

@@ -171,10 +171,48 @@ func cleanPNG(b []byte) ([]byte, error) {
 	return nil, Invalid
 }
 
-// Keep the compressed scans and color profile. Discard EXIF, XMP, IPTC,
-// comments and any bytes after the end marker.
+// Read only the orientation SHORT from the primary TIFF directory. Ignore
+// malformed metadata and never follow thumbnail, GPS or other subdirectories.
+func jpegOrientation(payload []byte) byte {
+	if len(payload) < 6+8 || string(payload[:6]) != "Exif\x00\x00" {
+		return 0
+	}
+	tiff := payload[6:]
+	var order binary.ByteOrder
+	switch string(tiff[:4]) {
+	case "II*\x00":
+		order = binary.LittleEndian
+	case "MM\x00*":
+		order = binary.BigEndian
+	default:
+		return 0
+	}
+	offset := int(order.Uint32(tiff[4:]))
+	if offset < 8 || offset > len(tiff)-2 {
+		return 0
+	}
+	count := int(order.Uint16(tiff[offset:]))
+	entries := tiff[offset+2:]
+	// Each entry occupies 12 bytes, followed by one 4-byte next-IFD pointer.
+	if 12*count+4 > len(entries) {
+		return 0
+	}
+	for i := 0; i < 12*count; i += 12 {
+		entry := entries[i : i+12]
+		if order.Uint16(entry) == 0x0112 && order.Uint16(entry[2:]) == 3 && order.Uint32(entry[4:]) == 1 {
+			if n := order.Uint16(entry[8:]); n >= 1 && n <= 8 {
+				return byte(n)
+			}
+		}
+	}
+	return 0
+}
+
+// Keep the compressed scans and color profile. Replace EXIF with at most
+// one orientation tag and discard XMP, IPTC, comments and trailing data.
 func cleanJPEG(b []byte) ([]byte, error) {
 	var out []byte
+	var orientation byte
 	start := 0
 	scan := false
 	for i := 2; i < len(b)-1; {
@@ -215,6 +253,18 @@ func cleanJPEG(b []byte) ([]byte, error) {
 			scan = true
 		case 0xe1, 0xed, 0xfe:
 			out = append(out, b[start:i]...)
+			if marker == 0xe1 && !scan && orientation == 0 {
+				orientation = jpegOrientation(b[i+4 : end])
+				if orientation > 1 {
+					// Rebuild the minimum APP1 segment from constants. This is
+					// never larger than the original correctly sized directory.
+					out = append(out,
+						0xff, 0xe1, 0, 34, 'E', 'x', 'i', 'f', 0, 0,
+						'M', 'M', 0, 42, 0, 0, 0, 8,
+						0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0,
+						0, 0, 0, 0)
+				}
+			}
 			start = end
 		}
 		i = end

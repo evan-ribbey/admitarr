@@ -114,3 +114,22 @@ func TestReaderRejectsRedirect(t *testing.T) {
 		t.Fatal("expected the reader to stop at a redirect")
 	}
 }
+
+func TestUsernamesBeforeProvisioning(t *testing.T) {
+	for _, name := range []string{"a", "A123", "name.test_1@a-b", "9", strings.Repeat("a", 50)} {
+		user := NewUser{Username: name, Group: group}
+		if err := user.validate(); err != nil {
+			t.Fatalf("rejected %q: %v", name, err)
+		}
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("contacted Pocket ID for an invalid username")
+	}))
+	defer srv.Close()
+	c := Client{HTTP: srv.Client(), Origin: srv.URL, Key: "fixture"}
+	for _, name := range []string{"", "_alex", "a+b", "sam!", "sam@", "guest-", ".guest", "a b", "álëx", strings.Repeat("a", 51)} {
+		if _, err := c.Provision(t.Context(), NewUser{Username: name, Group: group}, time.Hour); err == nil || !strings.Contains(err.Error(), "username") {
+			t.Errorf("missing username guidance for %q: %v", name, err)
+		}
+	}
+}

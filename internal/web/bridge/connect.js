@@ -23,11 +23,12 @@
     controls.append(item);
   }
 
-  function finish(message) {
+  function finish(message, notify = true) {
     if (ended) return;
     ended = true;
     clearTimeout(timer);
     secret = undefined;
+    if (notify && nonce && !parentTab.closed) send('seerr-ended');
     controls.replaceChildren();
     text.textContent = message;
     window.opener = null;
@@ -132,7 +133,7 @@
   window.addEventListener('message', event => {
     if (ended || event.origin !== welcome || event.source !== parentTab) return;
     const data = event.data;
-    if (nonce && data?.nonce === nonce && data.type === 'seerr-cancel') return finish('This setup attempt has ended.');
+    if (nonce && data?.nonce === nonce && data.type === 'seerr-cancel') return finish('This setup attempt has ended.', false);
     if (data?.type === 'seerr-start' && !nonce && typeof data.nonce === 'string' && data.nonce) {
       clearTimeout(timer);
       nonce = data.nonce;
@@ -140,9 +141,9 @@
       text.textContent = 'Checking your Seerr session…';
       begin();
     } else if (nonce && data?.nonce === nonce && data.type === 'seerr-ack') {
-      if (data.status === 204) finish('Your Seerr account matches. You can now request movies and shows.');
-      else if (data.status === 422) finish('You’re signed in to a different Seerr account. Switch to the account linked to your Jellyfin profile, then try again from setup.');
-      else finish('Return to setup and retry the connection.');
+      if (data.status === 204) finish('Your Seerr account matches. You can now request movies and shows.', false);
+      else if (data.status === 422) finish('You’re signed in to a different Seerr account. Switch to the account linked to your Jellyfin profile, then try again from setup.', false);
+      else finish('Return to setup and retry the connection.', false);
     }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });

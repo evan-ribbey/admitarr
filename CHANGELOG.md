@@ -23,6 +23,14 @@ Admitarr 0.2 guides guests through their first sign-in and lets hosts match the 
 - New-account links default to four hours. Existing invitations keep their deadlines. The current example clears expired records daily. Set `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup.
 - Reserve space for redemption and manual progress within the 4 MiB snapshot limit. Optional checks can fall back to instructions when space runs low.
 
+## v0.2.0-rc.4
+
+From RC3, change the shared Compose image to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.4` and update any separate image pins. Keep your existing `.env`, mounts, memory limits and invitation data. See the [upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.4/docs/RELEASE.md#upgrading-to-02).
+
+- Wrap guest steps and dashboard filters on narrow screens with enlarged text.
+- Make Pocket ID setup easier to retry with a keyboard. Keep focus near the last dashboard action and announce updates to screen readers.
+- Refresh the screenshots and upgrade guide. Extend the browser pilot to rehearse an upgrade with an invitation created on 0.1.0.
+
 ## v0.2.0-rc.3
 
 Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3` to try this candidate. The stable image remains on v0.1.0. From RC2, keep your existing `.env` and invitation data. See the [RC3 upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.3/docs/RELEASE.md#testing-rc3).

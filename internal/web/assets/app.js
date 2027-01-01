@@ -29,6 +29,9 @@ function openEnrollment(){
   window.open(enrollment,'_blank','noopener,noreferrer');
   enrollmentOpened=true;
   draw(state,viewed);
+  // The setup button was replaced. Announce the new instructions and
+  // leave the retry button next in the keyboard order.
+  el('h1').focus();
 }
 function unavailable(changed=false){
   clearTimeout(timer);

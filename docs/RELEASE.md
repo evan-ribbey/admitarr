@@ -118,6 +118,22 @@ Verify the list is empty before restarting. Reconcile upstream accounts, login c
 
 ## Earlier installations
 
+### Moving from the original v0.1.0 host example
+
+Save a private copy of your old files and check which overlays you use. You can keep the old host configuration and edit it in place, or adapt the [current host example](../examples/compose.yaml). Use the [0.2 upgrade steps](#from-stable-or-an-earlier-development-build) for the branding mount and memory limits. An image pull alone cannot update a local Compose file.
+
+If switching to the current host example, move the following options into `.env` **only if already enabled**. Remove the corresponding overlay from your deployment command or stack configuration once you have checked the replacement. The bridge layout still uses overlays.
+
+| Existing configuration | Equivalent in the current host example |
+| --- | --- |
+| `compose.tailscale.yaml` | Set `ADMITARR_TAILSCALE_FILE=./secrets/observer`. Keep the Jellyfin API URL, destination IP and provider ID. |
+| `compose.admin-provision.yaml` | Set `ADMITARR_ADMIN_PROVISION_FILE=./secrets/operator`. Keep the non-admin Pocket ID group UUID. Leave the file setting empty for CLI-only provisioning. |
+| Expired invitations retained until manual cleanup | Set `ADMITARR_PRUNE_INTERVAL=0` to preserve this behavior. The new default removes expired records every 24 hours. |
+
+Keep any custom secret paths. Check the resolved configuration privately before starting. The observer credential belongs on the wizard, and the operator credential belongs only on the one-shot operator and optionally the dashboard.
+
+### Replacing the retired image reference
+
 Your local `compose.yaml` is ignored by Git. Edit it in place to preserve custom settings. Replace `build: .` or the digest-based image line under `x-runtime` with the following line, retaining the other runtime settings.
 
 ```yaml

@@ -35,6 +35,8 @@ CGO_ENABLED=0 go build -o "$work/admitarr" ./cmd/admitarr
 
 - Provisioning, passkey checks, OIDC, two TV sessions and Seerr cookie and CSRF handling.
 - Lost responses, process restart, revocation, tab replacement and shared browser state.
+- Blocked Pocket ID and Jellyfin tabs, TV input and Skip during checks, and interrupted Seerr connections.
+- Stale dashboard tabs, username validation and guest settings edits that leave existing images in place.
 - System, Light and Dark themes, tab synchronization and storage restrictions.
 - Dashboard locking during a pending invitation, plus filtering and pagination with 1,001 simulated records.
 - Layout and minimum control sizes at 320, 375, 768 and 1280 CSS pixels.
@@ -78,9 +80,12 @@ Repeat on **iPhone Safari and a physical Android browser** with a fresh account 
 | Use a keyboard and screen reader | Reach each control, hear step changes and error messages, and close the admin dialog without losing focus. |
 | Preview, then accept the private link | Preview leaves it usable. The browser removes the fragment on load. A second browser gets only generic instructions while setup is unfinished. Verify no name, cookie or login code is returned. |
 | Choose Next before detection, then Back | Earlier instructions reopen. Reload returns to the furthest saved step. Manual progress grants no access. |
+| Block the new sign-in tab | Allow pop-ups, then retry setup in the original tab without accepting the invitation again. |
 | Open Pocket ID and save a passkey | The wizard detects enrollment. Reload after opening Pocket ID and return to the original tab. A lost one-time link requires operator recovery. |
 | Switch apps, lock the phone and return | The same session resumes. A new sign-in with the expected provider and account advances the wizard. Old or unrelated activity does not. |
 | Approve the first TV, then disconnect it before library load | Approval alone leaves the wizard waiting or guided. Reconnect with a fresh code and open a title. |
+| Type a new TV code while a check runs | The code and keyboard focus stay in place. **Skip for now** works during a check. |
+| Close the Seerr tab before finishing | The wizard offers another attempt and a manual sign-in path. |
 | Connect another physical TV | Both recognized clients appear in the list. Record any client requiring manual confirmation. |
 | Interrupt the pilot proxy briefly during a check | After restoration, saved progress returns automatically or via Retry. No second account or invitation is created. |
 | Use Seerr with a different account, then the matching one | Mismatch leaves step four pending. The matching session completes. Verify Seerr can open a title and the guest has the intended permissions. |

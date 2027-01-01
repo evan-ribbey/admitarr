@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.2.0-rc.3
+
+Pin `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3` to try this candidate. The stable image remains on v0.1.0. From RC2, keep your existing `.env` and invitation data. See the [RC3 upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.3/docs/RELEASE.md#testing-rc3).
 
 ### Guest setup
 
@@ -18,7 +20,7 @@
 ### Operations
 
 - Reserve space for redemption and manual progress within the 4 MiB snapshot limit. When space runs low, optional checks can fall back to manual instructions.
-- Pass branding overrides to both services in host and bridge examples. Review the [Compose memory limits](docs/BRANDING.md#image-formats-and-size) before upgrading. Back up dashboard artwork before using formats or sizes unsupported by RC2.
+- Pass branding overrides to both services in host and bridge examples. Review the [Compose memory limits](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.3/docs/BRANDING.md#image-formats-and-size) before upgrading. Back up dashboard artwork before using formats or sizes unsupported by RC2.
 
 ## v0.2.0-rc.2
 

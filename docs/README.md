@@ -8,7 +8,7 @@
 
 | I want to… | Start here |
 | --- | --- |
-| Customize guest instructions and invitation previews | [Guest experience](BRANDING.md) · v0.2.0-rc.3 |
+| Customize guest instructions and invitation previews | [Guest experience](BRANDING.md) · 0.2 |
 | Manage invitations and choose a dashboard URL | [Admin console](ADMIN.md) |
 | Run behind a reverse proxy or host tunnel | [Docker Compose quick start](QUICKSTART.md) |
 | Publish the wizard on a VPS and keep API reads private | [Cloudflare Tunnel and Tailscale](NETWORKING.md) |

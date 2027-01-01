@@ -4,9 +4,11 @@
 
 Create invitations, review progress and revoke wizard access in a browser. The dashboard and [CLI](OPERATIONS.md) use the same invitation records. The guest wizard keeps its own listener and has no admin routes.
 
+![Sample invitation list with progress and expiry dates](assets/dashboard.jpg)
+
 | To… | Choose… |
 | --- | --- |
-| Adjust guest wording, images and link previews | [Guest experience](BRANDING.md) · v0.2.0-rc.3 |
+| Adjust guest wording, images and link previews | [Guest experience](BRANDING.md) · 0.2 |
 | Guide an existing user | **New invitation → Existing account**. Check any required Jellyfin group membership in Pocket ID first. |
 | Add a new user | [Enable provisioning](#enable-provisioning), then choose **Create a new account**. |
 | See how far someone got | **Refresh**, search for their name or invitation ID and select the row. |
@@ -17,7 +19,7 @@ Create invitations, review progress and revoke wizard access in a browser. The d
 
 ## Ending dashboard access
 
-Starting in 0.2.0, remove the departing administrator from the Pocket ID group, then choose **Sign out all admins → Sign out everyone**. This invalidates all local dashboard sessions and pending sign-ins on this instance, including yours. It leaves guest sessions and Pocket ID sessions alone. Other tabs may display old information until their next request. Requests already authorized may finish. Restart the admin service if you cannot sign in. For local-key deployments, rotate the key and recreate the admin container instead.
+In 0.2, remove the departing administrator from the Pocket ID group, then choose **Sign out all admins → Sign out everyone**. This invalidates all local dashboard sessions and pending sign-ins on this instance, including yours. It leaves guest sessions and Pocket ID sessions alone. Other tabs may display old information until their next request. Requests already authorized may finish. Restart the admin service if you cannot sign in. For local-key deployments, rotate the key and recreate the admin container instead.
 
 The admin service writes audit events to standard error for OIDC callbacks, sign-outs, invitation creation, provisioning, revocation, cleanup and branding saves. Inspect them with `docker compose logs admitarr-admin`. Events contain a timestamp, authentication mode, action, outcome and HTTP status. They omit identities, client addresses, links, request bodies and credentials. They cannot identify which individual performed an action. Restrict log access and retention separately.
 

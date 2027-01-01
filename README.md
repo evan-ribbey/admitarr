@@ -38,9 +38,15 @@ In the [admin dashboard](docs/ADMIN.md), choose **New invitation**. Pick the opt
 | **Existing account** | Create a 72-hour guide link. Check any required Jellyfin group membership in Pocket ID first. |
 | **Create a new account** | [Enable provisioning](docs/ADMIN.md#enable-provisioning) to create a non-admin user, assign a group and include a one-time Pocket ID sign-in link. |
 
-Copy the link before closing the dialog and send it privately. You can check progress or revoke the invitation from the dashboard. The [CLI](docs/OPERATIONS.md) supports the same tasks.
+New-account links default to four hours in 0.2 and 24 hours in 0.1.0. Copy the link before closing the dialog and send it privately. You can check progress or revoke the invitation from the dashboard. The [CLI](docs/OPERATIONS.md) supports the same tasks.
 
-**Coming in 0.2.0** · [Customize the wizard and link previews](docs/BRANDING.md) with your sign-in name, welcome message, tips and artwork. [Try RC3](docs/RELEASE.md#testing-rc3) to [reuse Pocket ID branding](docs/BRANDING.md#reuse-pocket-id-branding) with artwork up to 10 MiB per file.
+![Dashboard with unused, started, finished and expired invitations](docs/assets/dashboard.jpg)
+
+### Guest experience in 0.2
+
+[Customize the guide](docs/BRANDING.md) with a welcome message, sign-in name, step tips and artwork. Set `ADMITARR_BRAND_FROM_POCKET_ID=true` to [reuse your Pocket ID name, logo and background](docs/BRANDING.md#reuse-pocket-id-branding). Each image can be up to 10 MiB. Invitation previews share the same public text and artwork for every guest.
+
+These features require a [0.2 build](docs/RELEASE.md#upgrading-to-02). The default install follows the [latest stable release](https://github.com/evan-ribbey/admitarr/releases/latest).
 
 ## Run Admitarr
 
@@ -109,7 +115,9 @@ Run `docker compose up -d --wait` after changes. [Migrating from overlays?](exam
 
 ### Upgrade
 
-Review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.
+**Moving from 0.1.0 or a release candidate?** Follow the [0.2 upgrade guide](docs/RELEASE.md#upgrading-to-02) first. Pulling an image leaves your local Compose settings unchanged.
+
+For routine updates, review the [release notes](https://github.com/evan-ribbey/admitarr/releases/latest), [back up your data](docs/RELEASE.md#upgrade-and-rollback), then run this from your stack directory.
 
 ```sh
 docker compose up -d --pull always --wait

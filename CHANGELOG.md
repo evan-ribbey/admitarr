@@ -2,9 +2,26 @@
 
 ## Unreleased
 
-- Wrap the wizard steps and dashboard filters on narrow screens when guests or admins enlarge text.
-- Keep keyboard focus near the last dashboard action after editing settings, creating or revoking an invitation, or refreshing the list. Announce dashboard updates and make the Pocket ID retry action reachable directly from the new instructions.
-- Document the v0.1.0 host migration and add an optional cross-version provisioning rehearsal to the browser pilot.
+Admitarr 0.2 guides guests through their first sign-in and lets hosts match the invitation to their Pocket ID site.
+
+### Guest setup
+
+- Explain passkeys and switching apps. Guests can confirm when they see their Jellyfin library and retry a blocked setup tab while the one-time link is still available.
+- Keep the TV code and keyboard focus during checks. Respect **Skip for now** and offer a retry if Jellyfin is blocked or the Seerr helper closes or times out.
+- Wrap steps and dashboard filters at larger text sizes. Announce dashboard updates and preserve keyboard focus after actions.
+
+### Branding and administration
+
+- Customize names, welcome text, instructions and artwork in **Guest experience** or through environment settings. Shared link previews omit guest details and leave invitations unused.
+- Set `ADMITARR_BRAND_FROM_POCKET_ID=true` to sync the public instance name, logo and background at startup and hourly. Explicit overrides win. Artwork supports up to 10 MiB per image, including animated images and sandboxed SVGs.
+- Upload only changed artwork. Keep the last working logo during temporary fetch failures and preserve JPEG orientation.
+- End all dashboard sessions and pending sign-ins, protect newer sessions from stale tabs and record administrative events without guest details or tokens. Validate usernames before creating accounts.
+
+### Upgrading from 0.1.0
+
+- [Back up the stack and update Compose](https://github.com/evan-ribbey/admitarr/blob/main/docs/RELEASE.md#upgrading-to-02) before starting. Create `data/branding` for UID 65532, mount it read-only in the wizard and review memory limits for both services.
+- New-account links default to four hours. Existing invitations keep their deadlines. The current example clears expired records daily. Set `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup.
+- Reserve space for redemption and manual progress within the 4 MiB snapshot limit. Optional checks can fall back to instructions when space runs low.
 
 ## v0.2.0-rc.3
 

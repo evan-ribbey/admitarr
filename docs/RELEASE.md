@@ -29,36 +29,42 @@ docker compose exec -T admitarr /admitarr doctor
 
 Check the reported version against the [release notes](https://github.com/evan-ribbey/admitarr/releases). Test a disposable invitation and, if enabled, the [Seerr helper](SEERR.md#start-the-helper).
 
-## Testing RC3
+## Upgrading to 0.2
 
-RC3 is a prerelease. The default `:latest` image stays on the stable release.
+Check [published releases](https://github.com/evan-ribbey/admitarr/releases) before stopping your stack. For stable 0.2.0, wait until `v0.2.0` is published, then pin `ghcr.io/evan-ribbey/admitarr:v0.2.0` or use `:latest` to follow stable updates. To test a candidate, pin its exact tag instead.
 
-### From RC2
+1. [Back up the stopped stack](#before-replacing-containers), including `data/branding/` if present. Save a private copy of Compose files, `.env` and secrets separately. Keep your project name, profiles, proxy routes and service URLs. Existing invitations keep their deadlines and need no conversion or reissue.
+2. Update `x-runtime.image` and any separate dashboard, helper or operator image pins together. Apply the changes below for your starting version.
+3. Run `docker compose --profile operator config --images` with your usual profiles and overlays. Check each Admitarr service uses the intended image, then [start and confirm](#start-and-confirm).
+4. Check the dashboard, welcome page and a disposable invitation. Confirm the guest can return after sign-in, then revoke the test invitation and confirm access ends.
 
-1. [Back up the stopped stack](#before-replacing-containers), including `data/branding/`. Keep your existing `.env`, secrets, mounts and proxy routes. Invitations need no migration.
-2. Set `x-runtime.image` to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3`. Update any separate dashboard or helper image pins too.
-3. Match the [Compose example](../examples/compose.yaml) for larger images. Set `mem_limit` on each service and `GOMEMLIMIT` under its `environment`.
+| Starting version | Changes to your local Compose file |
+| --- | --- |
+| 0.1.0 | Prepare the branding directory and memory settings below. Review [earlier installations](#earlier-installations) for old image names, source builds or overlays. |
+| RC1 or RC2 | Check the memory settings below. For RC1, add the optional sync setting if wanted. See [artwork rollback](#if-something-fails) before changing images. |
+| RC3 with current settings | Only change the image pin. Keep your existing `.env`, mounts and secrets. |
 
-   | Service | `mem_limit` | `GOMEMLIMIT` |
-   | --- | --- | --- |
-   | `admitarr` | `256m` | `176MiB` |
-   | `admitarr-admin` | `512m` | `360MiB` |
+### From 0.1.0
 
-4. Run `docker compose --profile operator config --images` to check the pins. [Start and confirm](#start-and-confirm), reload the dashboard, then check the welcome page and a disposable invitation.
+Run `sudo install -d -o 65532 -g 65532 -m 0700 data/branding` in your stack directory. Keep `./data:/data` writable on both services. Add a second volume `./data/branding:/data/branding:ro` **only on the wizard**. The dashboard writes through its existing data mount. If you used a development build, [move existing overrides](BRANDING.md#upgrading-an-existing-stack).
 
-If [Pocket ID branding](BRANDING.md#reuse-pocket-id-branding) was already enabled, it will pick up supported artwork automatically. Dashboard and environment overrides still win. Review the [rollback note](#if-something-fails) before uploading new images.
+- New-account links default to four hours, down from 24 hours. Existing-account links still default to 72 hours.
+- The current example clears expired records daily. Older files may default to manual cleanup. Set `ADMITARR_PRUNE_INTERVAL=24h` for daily cleanup or `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup. Check that the wizard receives the setting.
 
-**Coming from RC1?** Follow the same steps. To enable sync, add `ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"` to the shared `x-brand` mapping or the environment of both services. Set `ADMITARR_BRAND_FROM_POCKET_ID=true` in `.env`.
+### Memory and optional branding
 
-### From stable or an earlier development build
+Match the [host example](../examples/compose.yaml) to support artwork up to 10 MiB per file. Set `mem_limit` on the service and `GOMEMLIMIT` under its `environment`.
 
-Use the existing stack directory, Compose project and enabled profiles. Keep your current `.env`, `secrets/`, service URLs and local overrides.
+| Service | `mem_limit` | `GOMEMLIMIT` |
+| --- | --- | --- |
+| `admitarr` | `256m` | `176MiB` |
+| `admitarr-admin` | `512m` | `360MiB` |
 
-1. [Back up the stopped stack](#before-replacing-containers), including a private copy of your Compose files and environment.
-2. Run `sudo install -d -o 65532 -g 65532 -m 0700 data/branding`. If upgrading a development build, also [move existing overrides](BRANDING.md#upgrading-an-existing-stack).
-3. Edit the shared `x-runtime.image` in your local Compose file to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3`. Update any independent image references too. Under the wizard’s volumes, keep `./data:/data` and add `./data/branding:/data/branding:ro`. The dashboard retains writable access via `./data:/data`.
-4. Apply the [memory limits above](#from-rc2) and compare the [host example](../examples/compose.yaml) for the new environment defaults. The dashboard editor works without the optional branding variables. Older Compose files can default cleanup to zero. Set `ADMITARR_PRUNE_INTERVAL=24h` to explicitly enable daily cleanup.
-5. Verify `docker compose --profile operator config --images`, then [start and confirm](#start-and-confirm). Test both the wizard and dashboard before issuing a real invitation. The `rc` alias tracks future candidates. Use the exact version to stay on RC3.
+The dashboard editor works without new environment variables. To [reuse Pocket ID branding](BRANDING.md#reuse-pocket-id-branding), forward `ADMITARR_BRAND_FROM_POCKET_ID: "${ADMITARR_BRAND_FROM_POCKET_ID:-false}"` in the shared `x-brand` mapping or both services’ environments. Set `ADMITARR_BRAND_FROM_POCKET_ID=true` in `.env`. Dashboard and environment overrides take priority.
+
+### Testing RC3
+
+Use `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.3` for the [RC3 test procedure](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.3/docs/RELEASE.md#testing-rc3). Candidates do not move `:latest`.
 
 ## Upgrade and rollback
 
@@ -67,7 +73,7 @@ Use the existing stack directory, Compose project and enabled profiles. Keep you
 > [!WARNING]
 > An old snapshot can reactivate revoked invitations and sessions. Never serve restored data before invalidating old records.
 
-Check the [4 MiB storage limit](OPERATIONS.md#storage-and-retention) before switching versions. Pilot releases use snapshot version 1.
+Check the [4 MiB storage limit](OPERATIONS.md#storage-and-retention) before switching versions. Both 0.1.0 and 0.2 use snapshot version 1.
 
 ### Before replacing containers
 
@@ -106,7 +112,7 @@ If you already pulled the image before stopping, use `--pull never` instead. [Co
 1. Stop all writers. Restore your previous configuration and profiles. Pin the previous version tag or digest explicitly.
 2. Keep current data if the previous binary supports it. Older writers may discard fields. Keep the operator, dashboard and wizard on the same build.
 3. If the state is incompatible, preserve the failed directory. Restore the matching backup to an empty private data directory.
-4. Keep the public service offline. Using the rollback configuration, list and revoke **every restored record**.
+4. **Only if you restored an older snapshot**, keep the public service offline. Using the rollback configuration, list and revoke **every restored record**.
 
 ```bash
 docker compose run --rm --no-deps admitarr list
@@ -114,13 +120,13 @@ docker compose run --rm --no-deps admitarr revoke INVITATION_ID
 docker compose run --rm --no-deps admitarr list
 ```
 
-Verify the list is empty before restarting. Reconcile upstream accounts, login codes and sessions before issuing fresh invitations.
+After a snapshot restore, verify the list is empty before restarting. Reconcile upstream accounts, login codes and sessions before issuing fresh invitations.
 
 ## Earlier installations
 
 ### Moving from the original v0.1.0 host example
 
-Save a private copy of your old files and check which overlays you use. You can keep the old host configuration and edit it in place, or adapt the [current host example](../examples/compose.yaml). Use the [0.2 upgrade steps](#from-stable-or-an-earlier-development-build) for the branding mount and memory limits. An image pull alone cannot update a local Compose file.
+Save a private copy of your old files and check which overlays you use. You can keep the old host configuration and edit it in place, or adapt the [current host example](../examples/compose.yaml). Use the [0.2 upgrade steps](#upgrading-to-02) for the branding mount and memory limits. An image pull alone cannot update a local Compose file.
 
 If switching to the current host example, move the following options into `.env` **only if already enabled**. Remove the corresponding overlay from your deployment command or stack configuration once you have checked the replacement. The bridge layout still uses overlays.
 
@@ -185,7 +191,12 @@ Checksums detect changed downloads. Verify the source of the checksums independe
 
 ## Publish
 
-**Subsequent releases are disabled by default.** After the [publication checks](PUBLIC.md), separately approve repository and package visibility. Protect `v*` tags, restrict package writes and set the repository variable `ADMITARR_PUBLIC_VERSION` to one exact version such as `v0.2.0-rc.3` or `v0.2.0`. For a candidate, set the variable before merging the reviewed PR that updates `VERSION` and the changelog heading. The **Tag release candidate** workflow creates the matching tag once on protected main and dispatches **Release** on that tag. You can also run **Tag release candidate** manually on main if the tag does not exist. For a stable release, push the matching protected tag at the reviewed commit with the same `VERSION` and changelog heading. Clear the variable after release. Public builds require the package to already be public. Neither workflow changes visibility.
+Before tagging, review [device and upgrade results](PILOT.md), resolve blockers and confirm required checks passed on the reviewed revision. Keep `v*` tags protected and package writes restricted. The package must already be public. Neither workflow changes visibility.
+
+1. Prepare a reviewed PR matching `VERSION` to an exact `## v…` heading in the [changelog](../CHANGELOG.md). For another candidate, add its own changes since the previous candidate and keep the cumulative notes under **Unreleased**. For stable, rename the cumulative heading to the final version.
+2. Set `ADMITARR_PUBLIC_VERSION` to the exact approved version. For candidates, do this before merging the version PR. **Tag release candidate** creates the tag once on protected main and dispatches **Release**. Run the tagging workflow manually only if the tag is absent.
+3. For stable, push the matching protected tag at the reviewed main commit. Verify the release assets, image and channel aliases, then clear `ADMITARR_PUBLIC_VERSION`.
+
 
 | Tag | Purpose |
 | --- | --- |

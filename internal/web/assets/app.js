@@ -4,7 +4,7 @@ const brand = document.body.dataset;
 const provider = brand.provider;
 const controls = el('#controls');
 const notice = el('#notice');
-let enrollment, enrollmentOpened=false, invitation = location.hash.slice(1);
+let enrollment, enrollmentTimer, enrollmentUntil, enrollmentOpened=false, invitation = location.hash.slice(1);
 // Keep only the public record ID across reloads, never the bearer secret.
 // Bind recovery before redemption, even if the response and cookie are lost.
 function bindInvite(id){
@@ -18,11 +18,24 @@ window.addEventListener('hashchange',()=>{if(location.hash.length>1) location.re
 let retryAt=0;
 let state, timer, deadline, busy=false, recovering=false, failures=0;
 
+function forgetEnrollment(){
+  clearTimeout(enrollmentTimer);
+  enrollment=undefined;
+}
+function openEnrollment(){
+  if(!enrollment || Date.now()>=enrollmentUntil) return unavailable();
+  // noopener also returns null on success. Let the guest explicitly retry
+  // this one-time handoff from memory without redeeming the invitation again.
+  window.open(enrollment,'_blank','noopener,noreferrer');
+  enrollmentOpened=true;
+  draw(state,viewed);
+}
 function unavailable(changed=false){
   clearTimeout(timer);
   resetSeerr();
+  forgetEnrollment();
   const hadState=!!state;
-  state=enrollment=invitation=undefined;
+  state=invitation=undefined;
   recovering=false;
   el('#steps').hidden=true;
   el('#label').textContent='Guest invitation';
@@ -111,9 +124,9 @@ function help(label, text){
   return panel;
 }
 let viewed, checking=false, queued;
-function navigate(delta){
+function navigate(delta,skip=false){
   if(busy){
-    if(checking) queued={step:viewed,delta};
+    if(checking) queued={step:viewed,delta,skip};
     return;
   }
   if(state.guide){
@@ -122,7 +135,7 @@ function navigate(delta){
     // Review instructions without rewriting earlier evidence or rerunning checks.
     draw(state,viewed+delta);
   }else{
-    request('next');
+    request(skip?'skip':'next');
   }
 }
 
@@ -144,7 +157,7 @@ function draw(s,step=s.step){
   if(!s.guide) bindInvite(s.inviteID);
   recovering=false;
   if(!sameStep) failures=0;
-  if(s.step===4 || (s.step>0 && (enrollmentOpened || s.evidence[0]==='credential-present'))) enrollment=undefined;
+  if(s.step===4 || s.evidence[0]==='credential-present' || (step>0 && enrollmentOpened)) forgetEnrollment();
   const steps=el('#steps');
   steps.hidden=false;
   [...steps.children].forEach((item,i)=>{
@@ -160,18 +173,17 @@ function draw(s,step=s.step){
   });
   el('#label').textContent=step===4?'END OF GUIDE':'STEP '+(step+1)+' OF 4';
   el('#footer').textContent=s.guide?'SETUP GUIDE  /  PROGRESS NOT SAVED':'GUEST  /  '+s.name;
-  const skip=()=>action('Skip for now',()=>request('skip')).className='quiet';
+  const skip=()=>action('Skip for now',()=>navigate(1,true)).className='quiet';
   const emailHelp='In '+provider+', choose “Other ways to sign in”. If you see “Email me a login code”, choose it and enter the code there. Then choose “Add passkey”. If email isn’t offered or no code arrives, ask your host for help.';
   if(step===0){
     const passkey='A passkey lets you sign in without a password. Use your face, fingerprint or screen lock when your device asks.';
     if(enrollment && s.provisioned && !enrollmentOpened){
       show('Create your passkey',passkey+'\n\nIn '+provider+', choose “Sign in”, then “Add passkey”. Come back here after you save it.');
-      action('Set up '+provider+' ↗',()=>{
-        window.open(enrollment,'_blank','noopener,noreferrer');
-        enrollmentOpened=true;
-        enrollment=undefined;
-        draw(s,step);
-      },true);
+      action('Set up '+provider+' ↗',openEnrollment,true);
+    }else if(enrollment && s.provisioned){
+      show('Finish signing in','In the '+provider+' tab, choose “Add passkey”. Once it’s saved, come back and choose Next.\n\nNo tab opened? Allow pop-ups for this site and try again below.');
+      action('Try opening setup again ↗',openEnrollment,true);
+      action('Open '+provider+' ↗',s.pocket);
     }else if(s.provisioned){
       show('Finish signing in','Return to the '+provider+' tab and choose “Add passkey”. Once it’s saved, come back and choose Next. If you closed the tab, try signing in below.');
       action('Open '+provider+' ↗',s.pocket,true);
@@ -245,8 +257,7 @@ function draw(s,step=s.step){
       if(busy){notice.textContent='Please try again in a moment.';return;}
       if(s.tvEnabled && !reviewing) request('tv-start');
       window.open(s.jellyfin+'/web/#/quickconnect?code='+encodeURIComponent(value),'_blank','noopener,noreferrer');
-      code.value='';
-      notice.textContent='Approve the request in Jellyfin, then return here and choose Next when your TV shows your library.';
+      notice.textContent='Approve the request in Jellyfin, then return here and choose Next when your TV shows your library. If no tab opened, allow pop-ups and try again.';
     },true);
     const help=document.createElement('details');
     const summary=document.createElement('summary');
@@ -263,12 +274,7 @@ function draw(s,step=s.step){
       }
     };
     code.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing) review.click();};
-    if(s.tvState && !reviewing){
-      notice.textContent=s.tvState==='approved'
-        ? 'Approved in Jellyfin. Waiting for activity from '+s.tvLabel+'. You can also choose Next.'
-        : 'Waiting for Quick Connect approval. Approve only your own TV in Jellyfin, then return here.';
-      schedule();
-    }
+    if(s.tvState && !reviewing) updateTV();
     if(!reviewing && !s.guide && !s.televisions?.length) skip();
   }else if(step===3){
     const bridge=s.seerrBridge && !reviewing;
@@ -315,6 +321,14 @@ function draw(s,step=s.step){
     window.scrollTo(0,0);
   }
 }
+function updateTV(){
+  if(!el('#code').hasAttribute('aria-invalid')){
+    notice.textContent=state.tvState==='approved'
+      ? 'Approved in Jellyfin. Waiting for activity from '+state.tvLabel+'. You can also choose Next.'
+      : 'Waiting for Quick Connect approval. Approve only your own TV in Jellyfin, then return here. If no tab opened, allow pop-ups and try again.';
+  }
+  schedule();
+}
 function schedule(){
   if(!state.tvState && Date.now()>=deadline){
     notice.textContent='Automatic checks paused. Continue below or check again manually.';
@@ -326,7 +340,7 @@ function schedule(){
 }
 async function request(op){
   if(busy)return;
-  checking=op==='check'||op==='tv-check';
+  checking=op==='check'||op==='tv-check'||op==='tv-start';
   busy=true;clearTimeout(timer);
   try{
     const url=op==='redeem'?'redeem':op?'advance':'status';
@@ -338,6 +352,10 @@ async function request(op){
     }
     if(op==='redeem' && response.status===429){
       notice.textContent='Too many attempts. Wait a minute, then choose Continue setup.';
+      return;
+    }
+    if(response.status===507){
+      notice.textContent='There isn’t enough space to save setup. Ask your host to clear expired invitations, then try again.';
       return;
     }
     if(checking && response.status===502 && response.headers.get("X-Admitarr-Check")==="unavailable"){
@@ -354,20 +372,30 @@ async function request(op){
     if(op==='redeem' && response.ok){
       invitation=undefined;
       if(response.status===200){
-        const {code,origin,guide,pocket,jellyfin,seerr}=await response.json();
+        const {code,origin,remainingMs,guide,pocket,jellyfin,seerr}=await response.json();
         if(guide){
           draw({guide,pocket,jellyfin,seerr,step:0,evidence:[]});
           return;
         }
         enrollment=origin+'/lc/'+encodeURIComponent(code);
+        enrollmentUntil=Date.now()+remainingMs;
+        enrollmentTimer=setTimeout(()=>unavailable(),remainingMs);
       }
       controls.replaceChildren();
       setTimeout(()=>request(),0);return;
     }
     if(response.status===424){
+      if(state.step===0){
+        notice.textContent='We couldn’t check your passkey. Choose Next after you’ve saved it.';
+        return;
+      }
       if(state.step===2){
         state.tvState='';
         notice.textContent='We couldn’t check your TV. Choose Next if your library is open, or try a new code.';
+        return;
+      }
+      if(state.step===3){
+        notice.textContent='We couldn’t start another TV check. Open Quick Connect in Jellyfin to approve your TV manually.';
         return;
       }
       state.observe=false;
@@ -392,6 +420,14 @@ async function request(op){
     const saved=await response.json();
     const back=queued?.delta===-1 && queued.step===viewed;
     if(back) queued=undefined;
+    // A background status change must not replace an active TV input.
+    // Keep the code and focus in the DOM, never copy the value into state.
+    if(!back && viewed===2 && state?.step===2 && saved.step===2 && saved.tvState &&
+       saved.inviteID===state.inviteID && state.tvEnabled===saved.tvEnabled){
+      state=saved;
+      updateTV();
+      return;
+    }
     draw(saved,back?Math.min(viewed-1,saved.step):saved.step);
   }catch{
     if(op==='redeem' && invitation){
@@ -402,7 +438,7 @@ async function request(op){
     checking=busy=false;
     const pending=queued;
     queued=undefined;
-    if(pending && state && pending.step===viewed) navigate(pending.delta);
+    if(pending && state && pending.step===viewed) navigate(pending.delta,pending.skip);
   }
 }
 document.addEventListener('visibilitychange',()=>{
@@ -455,14 +491,25 @@ async function openInvitation(){
 }
 // Keep the popup handle and challenge in memory only. The helper never posts
 // Seerr cookies, Quick Connect secrets or the complete /auth/me response.
-let seerrWindow, seerrNonce, seerrTimer;
+let seerrWindow, seerrNonce, seerrTimer, seerrDeadline;
 function resetSeerr(cancel=true){
-  if(cancel && seerrWindow && seerrNonce){
+  if(cancel && seerrWindow && !seerrWindow.closed && seerrNonce){
     seerrWindow.postMessage({type:'seerr-cancel',nonce:seerrNonce},state.seerr);
   }
   clearTimeout(seerrTimer);
   seerrWindow = seerrNonce = undefined;
 }
+function seerrInterrupted(){
+  resetSeerr();
+  notice.textContent='Seerr setup didn’t finish. Choose Connect Seerr to try again or Sign in manually.';
+}
+function watchSeerr(){
+  clearTimeout(seerrTimer);
+  if(!seerrWindow) return;
+  if(seerrWindow.closed || Date.now()>=seerrDeadline) return seerrInterrupted();
+  seerrTimer=setTimeout(watchSeerr,1000);
+}
+window.addEventListener('focus',watchSeerr);
 function connectSeerr(){
   if(busy) return;
   resetSeerr();
@@ -472,10 +519,8 @@ function connectSeerr(){
     return;
   }
   notice.textContent='Continue in the Seerr tab. Keep this page open.';
-  seerrTimer=setTimeout(()=>{
-    resetSeerr();
-    notice.textContent='Seerr didn’t respond. Choose Sign in manually to continue.';
-  },15000);
+  seerrDeadline=Date.now()+15000;
+  watchSeerr();
 }
 window.addEventListener('message',async event=>{
   if(!state?.seerrBridge || !seerrWindow || event.source!==seerrWindow || event.origin!==state.seerr || busy) return;
@@ -489,8 +534,9 @@ window.addEventListener('message',async event=>{
       if(!response.ok) throw Error();
       const {nonce}=await response.json();
       if(popup!==seerrWindow) return;
-      clearTimeout(seerrTimer);
       seerrNonce=nonce;
+      // The server challenge lasts five minutes, even if this tab sleeps.
+      seerrDeadline=Date.now()+300000;
       popup.postMessage({type:'seerr-start',nonce},state.seerr);
     }catch{
       resetSeerr();
@@ -498,7 +544,9 @@ window.addEventListener('message',async event=>{
     }finally{busy=false;}
     return;
   }
-  if(data?.type!=='seerr-result'||!seerrNonce||data.nonce!==seerrNonce) return;
+  if(!seerrNonce||data?.nonce!==seerrNonce) return;
+  if(data.type==='seerr-ended') return seerrInterrupted();
+  if(data.type!=='seerr-result') return;
   const nonce=seerrNonce;
   resetSeerr(false);
   busy=true;

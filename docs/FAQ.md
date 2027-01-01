@@ -28,7 +28,7 @@ Keep the output private. Remove personal details, identifiers, credentials and l
 
 1. Try the original browser profile, including the in-app browser if a message opened there. The wizard checks whether the original invitation matches the active browser session.
 2. Check `admitarr list` privately. A guest can have `progress=0/4` even after using the link. Look for `link=unused`, `link=accepted` or `link=expired`. If the record is missing after an upgrade, check the data mount before creating anything.
-3. Guests who lose the cookie can reopen the full link and choose **Continue setup** for instructions without saving progress. This works for unfinished, unexpired invitations accepted on RC3 or later. Earlier versions did not save the extra hash needed for this check.
+3. Guests who lose the cookie can reopen the full link and choose **Continue setup** for instructions without saving progress. This works for unfinished, unexpired invitations where Admitarr saved a recovery hash at acceptance. Some early pilot builds did not save one.
 4. If the guest needs a new saved session, verify the guest and revoke the old record by ID. Send a fresh [existing-account invitation](OPERATIONS.md) with the same verified account IDs where applicable. Recover any lost [Pocket ID handoff](PROVISION.md#recover-a-partial-setup) separately. Do not provision a duplicate account.
 
 ## The dashboard won’t open

@@ -14,7 +14,7 @@ function node(tag, text, cls) {
   if (cls) element.className = cls;
   return element;
 }
-async function lock() {
+async function lock(signOut = false) {
   // A slow response must never restore guest data after this tab locks.
   generation++;
   clearTimeout(timer);
@@ -32,11 +32,13 @@ async function lock() {
   $("new").reset();
   if (!oidc) return location.reload();
   $("sso").hidden = false;
-  $("signin").disabled = true;
-  $("autherror").textContent = "";
+  // An expiring or restored tab may now share a cookie with a newer login.
+  // Only an explicit Lock click should revoke the browser's current session.
+  $("signin").disabled = signOut;
+  $("autherror").textContent = "Console locked. Pocket ID may still be signed in.";
+  if (!signOut) return;
   try {
     await api("oidc/logout");
-    $("autherror").textContent = "Console locked. Pocket ID may still be signed in.";
   } catch {
     $("autherror").textContent = "Couldn’t confirm sign-out. Clear this site’s cookies before leaving the device.";
   } finally { $("signin").disabled = false; }
@@ -53,7 +55,7 @@ document.addEventListener("visibilitychange", () => {
   if (key && Date.now() >= deadline) lock();
 });
 window.addEventListener("pageshow", event => { if (event.persisted) lock(); });
-$("lock").onclick = lock;
+$("lock").onclick = () => lock(true);
 
 async function api(action, data = {}) {
   const started = generation;
@@ -61,7 +63,7 @@ async function api(action, data = {}) {
     method:"POST", headers:oidc ? {"Content-Type":"application/json"} :
       {"Authorization":"Bearer " + key, "Content-Type":"application/json"},
     credentials:oidc ? "same-origin" : "omit", redirect:"error", body:JSON.stringify(data), cache:"no-store",
-    signal:AbortSignal.timeout(20000)
+    signal:AbortSignal.timeout(action === "branding/save" ? 190000 : 20000)
   });
   const body = await response.text();
   if (started !== generation) throw Error("Console locked.");
@@ -347,15 +349,15 @@ function populate() {
     input.type = "file";
     input.accept = artworkTypes;
     input.name = name;
-    const state = node("small", draft.Overrides[name] ? "Uploaded image" : "Using server default");
+    const state = node("small", draft.Images?.[name] ? "Uploaded image" : "Using server default");
     row.append(input, state);
     $("uploads").append(row);
     const remove = node("button", "Use default " + label.toLowerCase());
     remove.type = "button";
-    remove.hidden = !draft.Overrides[name];
+    remove.hidden = !draft.Images?.[name];
     remove.onclick = () => {
       input.value = "";
-      draft.Overrides[name] = null;
+      draft.Clear[name] = true;
       state.textContent = "Using server default";
       remove.hidden = true;
     };
@@ -371,6 +373,7 @@ function populate() {
 }
 $("customize").onclick = () => run($("notice"), async () => {
   draft = await api("branding");
+  draft.Clear = {};
   populate();
   $("brand-error").textContent = "";
   editor.showModal();
@@ -385,6 +388,8 @@ editor.onclose = () => {
 form.oninput = sample;
 $("defaults").onclick = () => {
   draft.Overrides = {};
+  draft.Images = {};
+  draft.Clear = {Logo:true, Background:true, Preview:true};
   populate();
   $("brand-error").textContent = "Save to restore server defaults, or close to cancel.";
 };
@@ -402,14 +407,19 @@ form.onsubmit = event => {
   event.preventDefault();
   run($("brand-error"), async () => {
     const current = draft;
-    const Overrides = {...current.Overrides};
+    const Overrides = {};
+    const Clear = {...current.Clear};
     for (const name of Object.keys(current.Defaults)) Overrides[name] = form.elements[name].value.trim();
     for (const name of Object.keys(images)) {
       const file = form.elements[name].files[0];
-      if (file) Overrides[name] = await readImage(file);
+      if (file) {
+        Overrides[name] = await readImage(file);
+        delete Clear[name];
+      }
       if (!key || current !== draft || !editor.open) return;
     }
-    await api("branding/save", {Revision:current.Revision, Overrides});
+    $("brand-error").textContent = "Saving guest settings…";
+    await api("branding/save", {Revision:current.Revision, Overrides, Clear});
     editor.close();
     $("stamp").textContent = "Saved. Guests see changes the next time they open setup.";
   });

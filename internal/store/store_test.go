@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"github.com/evan-ribbey/admitarr/internal/jellyfin"
 	"os"
 	"strings"
@@ -133,7 +134,7 @@ func TestSnapshotLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Create(strings.Repeat("a", MaxSnapshotBytes), "", time.Hour); err != tooLarge {
+	if _, err = db.Create(strings.Repeat("a", MaxSnapshotBytes), "", time.Hour); err != ErrCapacity {
 		t.Fatal(err)
 	}
 	after, err := os.ReadFile(path)
@@ -343,7 +344,7 @@ func TestEnrollmentCapacity(t *testing.T) {
 	if err := db.Preflight(); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PreflightEnrollment("Alex", "alex", "https://id.example"); err != tooLarge {
+	if err := db.PreflightEnrollment("Alex", "alex", "https://id.example"); err != ErrCapacity {
 		t.Fatal("expected storage warning before account creation", err)
 	}
 	rows, err := db.List()
@@ -368,5 +369,124 @@ func TestLargeBaselineFallsBack(t *testing.T) {
 	row, err := db.Advance(id, key, 0, "manual", attempt, "")
 	if err != nil || row.Step != 1 || row.Attempt != nil || row.Evidence[0] != "manual" {
 		t.Fatal("oversized baseline blocked manual progress", err)
+	}
+}
+
+// Fill a legacy snapshot up to an exact number of free bytes. The expired
+// padding stands in for a large number of ordinary records.
+func legacySnapshot(t *testing.T, free int, ids ...string) Store {
+	t.Helper()
+	db := Store(t.TempDir())
+	rows := map[string]Invite{"expired": {ID: "expired", Expires: time.Now().Add(-time.Hour)}}
+	for _, id := range ids {
+		rows[id] = Invite{ID: id, Name: "Guest", SecretHash: hash("secret"), Expires: time.Now().Add(time.Hour)}
+	}
+	data, err := json.Marshal(snapshot{1, rows})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := rows["expired"]
+	expired.Name = strings.Repeat("x", MaxSnapshotBytes-len(data)-1-free)
+	rows["expired"] = expired
+	if err := save(string(db), string(db)+"/state.json", snapshot{1, rows}, 0); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestReserveBeforeIssuing(t *testing.T) {
+	// 300 bytes can hold an unused invite, but its session and guide hashes
+	// would push state over the limit upon immediate redemption.
+	db := legacySnapshot(t, 300)
+	if link, err := db.Create("Guest", "", time.Hour); err != ErrCapacity || link != "" {
+		t.Fatalf("issued an unusable link: %v", err)
+	}
+	// Enough space for a new invite including its own redemption, but not
+	// the existing outstanding guest as well.
+	db = legacySnapshot(t, 440, "first")
+	if link, err := db.Create("Guest", "", time.Hour); err != ErrCapacity || link != "" {
+		t.Fatalf("ignored earlier redemption: %v", err)
+	}
+	if _, _, err := db.Redeem("first", "secret", ""); err != nil {
+		t.Fatal("could not use original link", err)
+	}
+}
+
+func TestLegacyShortfallCanRecover(t *testing.T) {
+	db := legacySnapshot(t, 100, "first", "second")
+	if err := db.Preflight(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.Redeem("first", "secret", ""); err != nil {
+		t.Fatal("redemption still fits", err)
+	}
+	if err := db.Revoke("first"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.Prune(true); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	if _, _, err := db.Redeem("second", "secret", ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReservationMatchesRedemption(t *testing.T) {
+	db := Store(t.TempDir())
+	const origin = "https://auth.example.org"
+	normal, err := db.Create("Guest", "", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enrolled, err := db.CreateEnrollment("Guest", "guest", "ABC", origin, "123456", time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	projected := func() int {
+		b, err := os.ReadFile(string(db) + "/state.json")
+		var data snapshot
+		if err != nil || json.Unmarshal(b, &data) != nil {
+			t.Fatal("snapshot unreadable", err)
+		}
+		return len(b) + reserve(data.Rows, time.Now())
+	}
+	before := projected()
+	for _, link := range []string{enrolled, normal} {
+		id, key, _ := strings.Cut(link, ".")
+		if _, _, err := db.Redeem(id, key, origin); err != nil {
+			t.Fatal(err)
+		}
+		if got := projected(); got != before {
+			t.Fatalf("redemption changed projected bytes from %d to %d", before, got)
+		}
+	}
+}
+
+func TestPocketIDCaseOnReinvite(t *testing.T) {
+	db := Store(t.TempDir())
+	const uid = "ab123456-0000-0000-0000-000000000000"
+	const pin = "12345678123412341234123456789abc"
+	if err := db.transaction(true, func(rows map[string]Invite) error {
+		rows["legacy"] = Invite{ID: "legacy", PocketID: strings.ToUpper(uid), JellyfinID: pin, Expires: time.Now().Add(time.Hour)}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	link, err := db.CreatePinned("Alex", strings.ToUpper(uid), pin, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, secret, _ := strings.Cut(link, ".")
+	session, _, err := db.Redeem(id, secret, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, key, _ := strings.Cut(session, ".")
+	row, err := db.Advance(id, key, 0, "manual", &jellyfin.Baseline{Started: time.Now()}, "")
+	if err != nil || row.PocketID != uid {
+		t.Fatal("new UUID not normalized", err)
+	}
+	if _, err := db.Advance(id, key, 1, "oidc-session", nil, pin); err != nil {
+		t.Fatal("same UUID in older record rejected", err)
 	}
 }

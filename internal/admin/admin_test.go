@@ -223,3 +223,79 @@ func TestAuditPrivacy(t *testing.T) {
 		}
 	}
 }
+
+// Check deadlines through the real /admin routing and audit middleware.
+type uploadRecorder struct {
+	*httptest.ResponseRecorder
+	read, write time.Time
+}
+
+func (w *uploadRecorder) SetReadDeadline(t time.Time) error  { w.read = t; return nil }
+func (w *uploadRecorder) SetWriteDeadline(t time.Time) error { w.write = t; return nil }
+
+func TestBrandingTransfers(t *testing.T) {
+	c := fixture(t)
+	c.Origin, c.BasePath = c.Welcome, "/admin"
+	var err error
+	c.Brand, err = branding.New(string(c.DB), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := c.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><title>` + strings.Repeat("a", 540<<10) + `</title></svg>`)
+	payload, err := json.Marshal(map[string]any{"Overrides": branding.Config{Logo: svg, Background: svg, Preview: svg}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, auth := range []bool{false, true} {
+		r := httptest.NewRequest("POST", c.Origin+"/admin/branding/save", bytes.NewReader(payload))
+		r.Header.Set("Origin", c.Origin)
+		r.Header.Set("Content-Type", "application/json")
+		if auth {
+			r.Header.Set("Authorization", "Bearer "+c.Key)
+		}
+		w := &uploadRecorder{ResponseRecorder: httptest.NewRecorder()}
+		start := time.Now()
+		h.ServeHTTP(w, r)
+		if !auth {
+			if w.Code != 401 || !w.read.IsZero() || !w.write.IsZero() {
+				t.Fatal("extended unauthorized transfer")
+			}
+			continue
+		}
+		if w.Code != 200 || w.read.Before(start.Add(2*time.Minute)) || w.write.Before(start.Add(3*time.Minute)) {
+			t.Fatal("upload deadlines were not applied")
+		}
+		if strings.TrimSpace(w.Body.String()) != "true" {
+			t.Fatal("save echoed artwork")
+		}
+	}
+	read := func() branding.Settings {
+		t.Helper()
+		body := call(t, c, "/admin/branding", "{}", 200)
+		var settings branding.Settings
+		if len(body) > 1024 || json.Unmarshal([]byte(body), &settings) != nil {
+			t.Fatal("expected compact editor settings")
+		}
+		return settings
+	}
+	s := read()
+	if !s.Images.Logo || !s.Images.Background || !s.Images.Preview {
+		t.Fatal("missing image indicators")
+	}
+	change := `{"Revision":"` + s.Revision + `","Overrides":{"Title":"Updated"}}`
+	call(t, c, "/admin/branding/save", change+" {}", 400)
+	call(t, c, "/admin/branding/save", change, 200)
+	call(t, c, "/admin/branding/save", change, 409)
+	g := c.Brand.Guest()
+	if g.Title != "Updated" || !bytes.Equal(g.Logo, svg) || !bytes.Equal(g.Background, svg) || !bytes.Equal(g.Preview, svg) {
+		t.Fatal("text edit lost artwork")
+	}
+	call(t, c, "/admin/branding/save", `{"Revision":"`+read().Revision+`","Overrides":{},"Clear":{"Logo":true}}`, 200)
+	if s = read(); s.Images.Logo || !s.Images.Background || !s.Images.Preview {
+		t.Fatal("clear affected unrelated images")
+	}
+}

@@ -167,6 +167,21 @@ admin=(docker compose --project-directory . --env-file .env.example -f examples/
 "${host[@]}" -f examples/compose.admin-provision.yaml config --format json | jq -e '
     (.services["admitarr-admin"].environment.ADMITARR_OPERATOR_KEY_FILE == "/run/secrets/operator") and
     all(.services.admitarr.volumes[]; .target == "/data" or (.target == "/data/branding" and .read_only) or .source == "/dev/null")' >/dev/null
+# Compare actual values for all branding variables in both layouts.
+(
+    export ADMITARR_BRAND_FROM_POCKET_ID=true ADMITARR_BRAND_NAME="Family Movies" ADMITARR_BRAND_PROVIDER="Family Login"
+    export ADMITARR_BRAND_TITLE=Welcome ADMITARR_BRAND_WELCOME=Hello ADMITARR_BRAND_SIGN_IN=Passkey
+    export ADMITARR_BRAND_LIBRARY=Library ADMITARR_BRAND_TV=TV ADMITARR_BRAND_REQUESTS=Requests
+    export ADMITARR_BRAND_LOGO=logo.png ADMITARR_BRAND_BACKGROUND=background.jpg ADMITARR_BRAND_PREVIEW=preview.webp
+    for base in examples/compose.yaml examples/bridge/compose{,.release}.yaml; do
+        args=(-f "$base")
+        if [[ $base == examples/bridge/* ]]; then args+=(-f examples/compose.admin.yaml); fi
+        docker compose --project-directory . --env-file .env.example "${args[@]}" config --format json |
+            jq -e 'def brand: with_entries(select(.key | startswith("ADMITARR_BRAND_")));
+                (env | brand) as $expected |
+                all((.services.admitarr, .services["admitarr-admin"]); (.environment | brand) == $expected)' >/dev/null
+    done
+)
 for base in compose.yaml compose.release.yaml; do
     stack=(docker compose --project-directory . --env-file .env.example -f "examples/bridge/$base" -f examples/compose.tailscale.yaml)
     "${stack[@]}" config --format json | jq -e '

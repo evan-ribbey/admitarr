@@ -70,7 +70,7 @@ docker compose run --rm --no-deps operator provision \
   -email alex@example.org -ttl 1h
 ```
 
-- `-username` is required. Names and email depend on your server’s policy. The email starts unverified.
+- `-username` requires 1–50 characters. Start and end with a letter (A–Z, a–z) or digit. In between, you can also use `.`, `_`, `@` and `-`. Names and email depend on your server’s policy. The email starts unverified.
 - Choose a lifetime between `1m` and `72h` in whole seconds. It applies to the invitation and Pocket ID login code.
 - Share the **entire URL**, including the fragment after `#`. Anyone holding an unused link can sign in as the new guest. Avoid shared logs and link shorteners.
 
@@ -82,6 +82,7 @@ Send the [guest walkthrough](GUEST.md) with the invitation. With a reader config
 | --- | --- |
 | Create request timed out | Inspect Pocket ID using the UUID reported by the operator. Avoid retrying blindly. |
 | User exists but login code or storage failed | Check the account, group and outstanding codes. If appropriate, issue a fresh link through Pocket ID and use an existing-account invitation. |
+| Pocket ID tab did not open | Allow pop-ups and choose **Try opening setup again** in the original tab before reloading or moving on. This cannot renew a used code. |
 | Guest reloaded before opening Pocket ID | Check whether enrollment already finished. The wizard cannot replay a one-time login link. |
 | Link went to the wrong person | Revoke the invitation and address the account, codes and sessions in Pocket ID immediately. |
 

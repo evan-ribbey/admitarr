@@ -11,7 +11,7 @@ The guide may advance automatically. Use **Next** when you’re ready or **Back*
 ## 1. Save a passkey
 
 - **Already have a Pocket ID passkey?** Choose **Next**.
-- **New account?** Choose **Set up Pocket ID**, then **Sign in**. Leave the Pocket ID tab open until you’ve saved your passkey.
+- **New account?** Choose **Set up Pocket ID**, then **Sign in**. If nothing opens, allow pop-ups for the invitation site and choose **Try opening setup again** in the same tab. Don’t reload it. Leave Pocket ID open until you’ve saved your passkey.
 - **Existing account without a passkey?** Choose **Open Pocket ID**. Under **Other ways to sign in**, choose **Email me a login code** if available. Enter the code in Pocket ID. If email is unavailable or no code arrives, ask your host for help.
 
 A passkey lets you sign in without a password. Your device might ask for your face, fingerprint or screen lock. Only enter your PIN in your device’s own prompt. If you cancel, return to the original sign-in tab and try again.
@@ -34,13 +34,13 @@ No TV to set up? Choose **Skip for now**.
 4. Check the account and code, then approve the request. If the code is missing, open **Settings → Quick Connect** in Jellyfin and enter the TV code there.
 5. When the TV shows your library, return to setup. Choose **Next** if needed.
 
-For another TV, choose **Connect another TV** if offered. Otherwise repeat the steps with a new code.
+If Jellyfin didn’t open, allow pop-ups and choose **Review in Jellyfin** again. Use the current code on the TV if it changed. For another TV, choose **Connect another TV** if offered. Otherwise repeat the steps with a new code.
 
 ## 4. Open Seerr · Optional
 
 Seerr lets you request movies and shows. Choose **Connect Seerr** if offered. If prompted, choose **Approve in Jellyfin** and return to the **Seerr tab**. Switch accounts if you see someone else’s profile.
 
-To sign in manually, expand **Sign in manually** if present. Choose **Open Seerr**, then Jellyfin Quick Connect. Enter the code from Seerr under **Settings → Quick Connect** in Jellyfin. Return to the guide and choose **Finish**. You can also skip this step.
+If the connection closes or times out, return to setup and try again. To sign in manually, expand **Sign in manually** if present. Choose **Open Seerr**, then Jellyfin Quick Connect. Enter the code from Seerr under **Settings → Quick Connect** in Jellyfin. Return to the guide and choose **Finish**. You can also skip this step.
 
 ## Returning to setup
 

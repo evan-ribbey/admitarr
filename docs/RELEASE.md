@@ -84,6 +84,8 @@ If you already pulled the image before stopping, use `--pull never` instead. [Co
 
 ### If something fails
 
+**Rolling back to RC2 after changing artwork?** RC2 may reject the newer image formats, larger files or a larger settings file. Stop both services. Restore your RC2 environment and the backed-up `data/branding/` directory if needed. Keep the current `data/state.json` when only artwork is affected. Automatically synced Pocket ID artwork lives in memory and needs no restore.
+
 1. Stop all writers. Restore your previous configuration and profiles. Pin the previous version tag or digest explicitly.
 2. Keep current data if the previous binary supports it. Older writers may discard fields. Keep the operator, dashboard and wizard on the same build.
 3. If the state is incompatible, preserve the failed directory. Restore the matching backup to an empty private data directory.

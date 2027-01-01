@@ -73,9 +73,14 @@ func TestOneTimeHandoff(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
+	maxAge := time.Until(deadline).Milliseconds()
 	w := redeem("false")
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || !strings.Contains(w.Body.String(), code) || !strings.Contains(w.Body.String(), origin) {
 		t.Fatal("bootstrap response")
+	}
+	var handoff struct{ RemainingMs int64 }
+	if json.Unmarshal(w.Body.Bytes(), &handoff) != nil || handoff.RemainingMs > maxAge || handoff.RemainingMs < time.Until(deadline).Milliseconds() {
+		t.Fatal("in-memory retry must follow the original invitation deadline")
 	}
 	if retry := redeem("false"); retry.Code != 401 || strings.Contains(retry.Body.String(), code) {
 		t.Fatal("replay accepted")

@@ -2,7 +2,6 @@ package branding
 
 import (
 	"bytes"
-
 	"image"
 	"image/png"
 	"net/http"
@@ -136,4 +135,49 @@ func TestPocketPublicOnly(t *testing.T) {
 	if calls.Load() != 1 || m.Guest().Provider != "Pocket ID" || client.Jar == nil {
 		t.Fatal("unexpected redirect or settings")
 	}
+}
+
+func TestPocketLogoPreference(t *testing.T) {
+	square := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42"/>`)
+	wide := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="42"/>`)
+	var status atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/application-assets/square-logo":
+			switch code := int(status.Load()); code {
+			case 200:
+				w.Write(square)
+			default:
+				w.WriteHeader(code)
+			}
+		case "/api/application-assets/logo":
+			w.Write(wide)
+		case "/api/application-assets/background":
+			http.NotFound(w, r)
+		case "/api/application-configuration":
+			w.Write([]byte(`[{"key":"appName","value":"Household Login"}]`))
+		default:
+			t.Error("unexpected request")
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	m, err := New(t.TempDir(), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := pocketSource{server.URL, server.Client()}
+	check := func(code int32, want []byte, retry bool) {
+		t.Helper()
+		status.Store(code)
+		err := m.syncOnce(t.Context(), source, true)
+		if (err != nil) != retry || !bytes.Equal(m.Guest().Logo, want) {
+			t.Fatalf("square response %d: logo %q, error %v", code, m.Guest().Logo, err)
+		}
+	}
+	check(503, wide, true) // No cached logo yet. Use the fallback and retry soon.
+	check(200, square, false)
+	check(503, square, true)
+	check(204, square, true) // No content also preserves the last good image.
+	check(404, wide, false)  // Explicit removal allows the wide logo to take over.
 }

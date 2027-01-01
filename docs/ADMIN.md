@@ -79,7 +79,7 @@ The client ID selects the OIDC secret mount in Compose. Native deployments set `
 
 The dashboard requests `openid groups` and checks membership at sign-in. All members have the same privileges. New-account creation requires [web provisioning](#enable-provisioning).
 
-The server keeps sessions in memory for 15 minutes or until the ID token expires, whichever comes first. A secure, HTTP-only cookie survives page reloads. **Lock** ends the Admitarr session. Pocket ID may remain signed in. After removing an admin, restart `admitarr-admin` to end all dashboard sessions immediately.
+The server keeps sessions in memory for 15 minutes or until the ID token expires, whichever comes first. A secure, HTTP-only cookie survives page reloads. **Lock** ends the current Admitarr session across tabs in that browser. An expired or restored tab locks its own view without signing out a newer session. Pocket ID may remain signed in. After removing an admin, restart `admitarr-admin` to end all dashboard sessions immediately.
 
 The client uses [Pocket ID discovery](https://pocket-id.org/docs/reference/oidc), authorization code with S256 PKCE, `client_secret_post` and RS256 with exponent 65537. Discovery endpoints must share the HTTPS issuer origin. Check [scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims), TLS trust and clock synchronization if sign-in fails.
 

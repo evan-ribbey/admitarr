@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Guest setup
+
+- Retry a blocked Pocket ID setup tab without redeeming the invitation again. The one-time link stays in memory only while the setup step is active.
+- Keep the Quick Connect code and keyboard focus through status updates. Honor **Skip for now** during a check and let guests retry a blocked Jellyfin tab.
+- Return to the wizard with a retry option if the Seerr helper closes, cancels or times out.
+
+### Dashboard and branding
+
 - Import Pocket ID artwork up to 10 MiB per file without a separate pixel cap. The dashboard and local files accept the same formats. SVGs are sandboxed, and animated images keep their frames.
-- Updated Compose memory limits for large artwork. See [image formats and size](docs/BRANDING.md#image-formats-and-size) before upgrading.
+- Preserve JPEG orientation and keep the last working logo when the preferred Pocket ID artwork temporarily fails.
+- Open guest settings and edit text without transferring existing images. Upload only changed images, with more time for slow connections.
+- Prevent a stale dashboard tab from signing out a newer session. Validate usernames before provisioning and compare Pocket ID UUIDs consistently.
+
+### Operations
+
+- Reserve space for redemption and manual progress within the 4 MiB snapshot limit. When space runs low, optional checks can fall back to manual instructions.
+- Pass branding overrides to both services in host and bridge examples. Review the [Compose memory limits](docs/BRANDING.md#image-formats-and-size) before upgrading. Back up dashboard artwork before using formats or sizes unsupported by RC2.
 
 ## v0.2.0-rc.2
 

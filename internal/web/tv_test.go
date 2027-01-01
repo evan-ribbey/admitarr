@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -75,6 +77,21 @@ func TestTVHTTP(t *testing.T) {
 		if w.Code != status || !strings.Contains(w.Body.String(), contains) || strings.Contains(w.Body.String(), "private-") {
 			t.Fatalf("%s: %d %s", action, w.Code, w.Body.String())
 		}
+	}
+	// Simulate a legacy snapshot with no room for a TV baseline.
+	// The wizard should offer manual instructions instead of retrying.
+	path := filepath.Join(string(db), "state.json")
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := strings.Replace(string(original), `"guest"`, `"guest`+strings.Repeat("x", store.MaxSnapshotBytes-len(original))+`"`, 1)
+	if len(full) != store.MaxSnapshotBytes || os.WriteFile(path, []byte(full), 0600) != nil {
+		t.Fatal("could not prepare full snapshot")
+	}
+	post(2, "tv-start", http.StatusFailedDependency, "")
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
 	}
 	post(2, "tv-start", 200, `"tvState":"waiting"`)
 	post(2, "tv-check", 202, "")

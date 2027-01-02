@@ -25,6 +25,15 @@ Admitarr 0.2 guides guests through their first sign-in and lets hosts match the 
 - New-account links default to four hours. Existing invitations keep their deadlines. The current example clears expired records daily. Set `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup.
 - Reserve space for redemption and manual progress within the 4 MiB snapshot limit. Optional checks can fall back to instructions when space runs low.
 
+## v0.2.0-rc.6
+
+From RC5, update the shared Compose image and any separate Admitarr pins to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.6`. Keep your existing settings, secrets, mounts and invitation data. See the [upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.6/docs/RELEASE.md#upgrading-to-02).
+
+- Omit configured storage paths from startup preflight errors and report a listening address only after the port opens.
+- Discard delayed dashboard responses after local session expiry and return keyboard focus to sign-in.
+- Clarify how guests can continue manually when an integration is unavailable.
+- Test direct upgrades from v0.1.0 and maximum-size artwork under the example Compose memory limits in CI.
+
 ## v0.2.0-rc.5
 
 From RC4, change the shared image and any separate Admitarr pins to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.5`. Keep your Compose settings, secrets, mounts and invitation data. [Upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.5/docs/RELEASE.md#upgrading-to-02).

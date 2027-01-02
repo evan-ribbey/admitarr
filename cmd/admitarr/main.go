@@ -15,6 +15,7 @@ import (
 	"github.com/evan-ribbey/admitarr/internal/store"
 	"github.com/evan-ribbey/admitarr/internal/web"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -251,7 +252,7 @@ func main() {
 		}
 		handler, err := c.Handler()
 		must(err)
-		must(db.Preflight())
+		checkStorage(db.Preflight())
 		syncBrand := enabled("BRAND_FROM_POCKET_ID")
 		log.Printf("startup: admin OIDC=%t, operator=%t, branding sync=%t", c.OIDC != nil, c.Operator.Key != "", syncBrand)
 		if syncBrand {
@@ -278,7 +279,7 @@ func main() {
 		observerClient, route, err := observer(a.Jellyfin)
 		must(err)
 		a.Observer = observerClient
-		must(db.Preflight())
+		checkStorage(db.Preflight())
 		if os.Args[1] == "doctor" {
 			enabled("LOOPBACK_ONLY")
 			if len(args) > 1 {
@@ -399,8 +400,10 @@ func serve(addr string, handler http.Handler) {
 		srv.Shutdown(limit)
 		close(done)
 	}()
-	log.Print("Admitarr listening on ", addr)
-	if e := srv.ListenAndServe(); !errors.Is(e, http.ErrServerClosed) {
+	listener, err := net.Listen("tcp", addr)
+	must(err)
+	log.Print("Admitarr listening on ", listener.Addr())
+	if e := srv.Serve(listener); !errors.Is(e, http.ErrServerClosed) {
 		must(e)
 	}
 	<-done

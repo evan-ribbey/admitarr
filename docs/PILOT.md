@@ -30,7 +30,7 @@ CGO_ENABLED=0 go build -o "$work/admitarr" ./cmd/admitarr
 "$work/venv/bin/python" tests/admin.py "$work/admitarr"
 ```
 
-To check a direct upgrade, pass a second trusted binary to the same pilot. The older CLI issues the first provisioning link using the disposable Pocket ID service. The current build then opens the existing snapshot, redeems the link and runs the remaining browser checks. For example, from a checkout with the v0.1.0 tag and the tools above installed, run the following.
+The Verify browser job runs both the current issuer and the pinned v0.1.0 issuer. To check a direct upgrade locally, pass a second trusted binary to the same pilot. The older CLI issues the first provisioning link using the disposable Pocket ID service. The current build then opens the existing snapshot, redeems the link and runs the remaining browser checks. For example, from a checkout with the v0.1.0 tag and the tools above installed, run the following.
 
 ```sh
 mkdir "$work/old"
@@ -43,6 +43,7 @@ git archive v0.1.0 | tar -x -C "$work/old"
 <summary>What the browser rehearsal covers</summary>
 
 - Provisioning, passkey checks, OIDC, two TV sessions and Seerr cookie and CSRF handling.
+- Pocket ID and Jellyfin outages with manual controls still available, plus a failed Seerr request and retry.
 - Lost responses, process restart, revocation, tab replacement and shared browser state.
 - Blocked Pocket ID and Jellyfin tabs, TV input and Skip during checks, and interrupted Seerr connections.
 - Stale dashboard tabs, username validation and guest settings edits that leave existing images in place.
@@ -67,6 +68,12 @@ bash tests/container.sh
 ```
 
 This checks Compose layouts, the scratch layer, non-root execution, listeners and a temporary invitation. Use persistent local storage for real deployments.
+
+### Test artwork and memory
+
+On an isolated Linux runner with ports 8484 and 8487 free, run `python3 tests/artwork_load.py --image admitarr:test` after building the image. The containers share the host network and bind only to loopback. The test uses disposable data and the example memory limits (256 MiB wizard, 512 MiB dashboard). It saves three 10 MiB SVGs together three times with local defaults loaded, then verifies each revision through eight concurrent guest workers.
+
+For a local binary, use `python3 tests/artwork_load.py --binary "$work/admitarr"`. This sets the same Go memory targets without enforcing container limits.
 
 ### Check the published candidate
 

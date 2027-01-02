@@ -115,6 +115,9 @@ class Pocket(Handler):
             return
         assert self.headers["X-API-Key"] == "reader-fixture"
         assert self.path == f"/api/admin/users/{account['id']}/webauthn-credentials"
+        if getattr(self.server, "unavailable", False):
+            self.reply({}, 503)
+            return
         self.reply([dict(id="passkey")] if enrolled else [])
 
 
@@ -135,6 +138,9 @@ class PublicJellyfin(Handler):
 class Jellyfin(Handler):
     def do_GET(self):
         assert self.headers["Authorization"] == 'MediaBrowser Token="jf-fixture"'
+        if getattr(self.server, "unavailable", False):
+            self.reply({}, 503)
+            return
         self.reply({"/Users": users, "/Sessions": sessions,
                     "/TwoFactorAuth/AuditLog?limit=100": events}[self.path])
 
@@ -197,6 +203,10 @@ def run(tmp, stack):
         env["ADMITARR_"+name] = f"https://{host}:{service.server_port}"
         if cls == Wizard:
             wizard = service
+        elif cls == Pocket:
+            reader = service
+        elif cls == Jellyfin:
+            observer = service
 
     def fixture(name):
         path = tmp/name
@@ -365,11 +375,22 @@ def run(tmp, stack):
     pocket.value.wait_for_load_state()
     assert pocket.value.url == env["ADMITARR_POCKET"]+"/lc/"+LOGIN
     pocket.value.close()
+    reader.unavailable = True
+    text("Check passkey", exact=True).click()
+    text("We couldn’t check your passkey.").wait_for()
+    assert text("Next", exact=True).is_enabled() and "progress=0/4" in cli("list")
+    reader.unavailable = False
     wizard.lose_response = "/api/advance"
     enrolled = True
+    text("Check passkey", exact=True).click()
     text("Connection interrupted").wait_for()
     text("Check sign-in").wait_for()
     layout("Jellyfin")
+    observer.unavailable = True
+    text("Check sign-in", exact=True).click()
+    text("We couldn’t check your sign-in.").wait_for()
+    assert text("I see my library", exact=True).is_enabled() and "progress=1/4" in cli("list")
+    observer.unavailable = False
     assert "credential-present" in cli("list")
     stop()
     stop = start("serve", "healthcheck")
@@ -496,7 +517,7 @@ def run(tmp, stack):
     assert 'tv=["Android TV" "Roku"] seerr=88' in result
     snapshot = (tmp/"state.json").read_text()
     session = next(c["value"] for c in ctx.cookies() if c["name"] == "__Host-admitarr")
-    for secret in (url.split(".")[-1], session.split(".")[-1], LOGIN, SECRET, "fixture-session",
+    for secret in (console_key, url.split(".")[-1], session.split(".")[-1], LOGIN, SECRET, "fixture-session",
                    "operator-fixture", "reader-fixture", "jf-fixture", "523147", "159753", "654321"):
         assert secret not in snapshot + result + (tmp/"log").read_text()
     assert not leaks, sorted(set(leaks))

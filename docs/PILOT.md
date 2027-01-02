@@ -8,9 +8,9 @@ Start with a disposable non-admin identity. Keep normal invitations paused until
 
 Repeat on a dedicated hostname and at `/admin` on the guest host. Verify the callback and return path, then open an invitation at the guest root. Confirm that guest requests omit admin cookies.
 
-With a disposable client and a dedicated admin group, test an allowed member, a non-member and declined groups consent. Verify that local key access fails in OIDC mode. Check that **Lock** ends access, a removed member cannot sign back in, and restarting the console clears existing sessions. Keep callback parameters and tokens out of logs. Confirm that new users never receive the admin group.
+With a disposable client and a dedicated admin group, test an allowed member, a non-member and declined groups consent. Verify that local key access fails in OIDC mode. Check that **Sign out** ends access, a removed member cannot sign back in, and restarting the console clears existing sessions. Keep callback parameters and tokens out of logs. Confirm that new users never receive the admin group.
 
-In both login modes, lock the dashboard while a refresh is pending. Check that the response cannot reopen the dashboard or display a previous guest’s details.
+In both login modes, let the session expire while a refresh is pending. Check that the response cannot reopen the dashboard or display a previous guest’s details.
 
 ## Rehearse locally
 

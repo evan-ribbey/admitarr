@@ -55,7 +55,10 @@ def check(browser, width):
     page.click("#apply")
     expect(page.locator(".row")).to_have_count(0)
     expect(page.locator("#search")).to_be_focused()
-    page.click("#lock")
+    expect(page.locator("#lock")).to_have_count(0)
+    expect(page.locator("#signout")).to_be_hidden()
+    page.evaluate("deadline = Date.now() - 1000")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(page.locator("#login")).to_be_visible()
     assert not page.input_value("#key")
     assert not errors
@@ -207,7 +210,7 @@ def check_oidc(browser):
     expect(page.locator("#dashboard")).to_be_visible()
     assert not logouts
     with page.expect_request(origin + "/oidc/logout"):
-        page.click("#lock")
+        page.click("#signout")
     expect(page.locator("#signin")).to_be_enabled()
     assert len(logouts) == 1
     page.close()

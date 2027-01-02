@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"github.com/evan-ribbey/admitarr"
 	"github.com/evan-ribbey/admitarr/internal/admin"
-	"github.com/evan-ribbey/admitarr/internal/branding"
 	"github.com/evan-ribbey/admitarr/internal/jellyfin"
 	"github.com/evan-ribbey/admitarr/internal/pocket"
 	"github.com/evan-ribbey/admitarr/internal/store"
@@ -35,7 +34,6 @@ var revision = "unknown"
 //go:embed trust/*
 var trust embed.FS
 
-func env(key string) string { return os.Getenv("ADMITARR_" + key) }
 func enabled(key string) bool {
 	switch env(key) {
 	case "", "false":
@@ -132,7 +130,11 @@ func main() {
 		usage()
 	}
 	args := os.Args[2:]
-	dir := env("DATA")
+	beginStartup(os.Args[1])
+	dir := ""
+	if os.Args[1] != "seerr-bridge" {
+		dir = env("DATA")
+	}
 	if dir == "" {
 		dir = "/data"
 	}
@@ -230,8 +232,7 @@ func main() {
 		if len(args) != 0 {
 			usage()
 		}
-		brand, err := branding.New(dir, env)
-		must(err)
+		brand := loadBrand(dir)
 		c := admin.Console{Brand: brand,
 			DB: db, Origin: adminOrigin(), Welcome: origin("URL"), Version: version,
 			Group: env("POCKET_GROUP_ID"), BasePath: env("ADMIN_BASE_PATH"),
@@ -240,10 +241,10 @@ func main() {
 		if client != "" || group != "" || env("ADMIN_OIDC_SECRET_FILE") != "" {
 			c.OIDC = &admin.OIDC{
 				Issuer: origin("POCKET"), ClientID: client, Group: group,
-				Secret: readKey(env("ADMIN_OIDC_SECRET_FILE")), HTTP: apiClient(),
+				Secret: readKey("ADMIN_OIDC_SECRET_FILE"), HTTP: apiClient(),
 			}
 		} else {
-			c.Key = readKey(env("ADMIN_KEY_FILE"))
+			c.Key = readKey("ADMIN_KEY_FILE")
 		}
 		if env("OPERATOR_KEY_FILE") != "" {
 			c.Operator = pocketClient("OPERATOR_KEY_FILE")
@@ -251,7 +252,9 @@ func main() {
 		handler, err := c.Handler()
 		must(err)
 		must(db.Preflight())
-		if enabled("BRAND_FROM_POCKET_ID") {
+		syncBrand := enabled("BRAND_FROM_POCKET_ID")
+		log.Printf("startup: admin OIDC=%t, operator=%t, branding sync=%t", c.OIDC != nil, c.Operator.Key != "", syncBrand)
+		if syncBrand {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			issuer := origin("POCKET")
@@ -265,8 +268,7 @@ func main() {
 		serve(":8485", web.Bridge(welcome, jf, seerr))
 	case "serve", "doctor":
 		syncBrand := enabled("BRAND_FROM_POCKET_ID")
-		brand, err := branding.New(dir, env)
-		must(err)
+		brand := loadBrand(dir)
 		a := web.App{Brand: brand, DB: db, Origin: origin("URL"), Jellyfin: origin("JELLYFIN"), Seerr: origin("SEERR")}
 		a.SeerrBridge = enabled("SEERR_BRIDGE")
 		a.Pocket = pocketClient("POCKET_KEY_FILE")
@@ -311,6 +313,7 @@ func main() {
 			fmt.Println("configuration checks passed")
 			return
 		}
+		log.Printf("startup: Pocket ID reader=%t, Jellyfin=%s, Seerr bridge=%t, branding sync=%t, prune interval=%s", a.Pocket.Key != "", route, a.SeerrBridge, syncBrand, interval)
 		if interval > 0 {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -335,19 +338,33 @@ func pocketClient(keyFile string) pocket.Client {
 	var client pocket.Client
 	client.Origin = origin("POCKET")
 	if path := env(keyFile); path != "" {
-		client.Key = readKey(path)
+		client.Key = readKey(keyFile)
 		client.HTTP = apiClient()
 	}
 	return client
 }
-func readKey(path string) string {
-	b, e := os.ReadFile(path)
-	must(e)
+func readKey(key string) string {
+	path := env(key)
+	if path == "" {
+		log.Fatal("missing ADMITARR_" + key)
+	}
+	b := readConfigFile(key, path)
 	v := strings.TrimSpace(string(b))
 	if v == "" {
-		log.Fatal("empty key")
+		log.Fatal("empty key in ADMITARR_" + key)
 	}
 	return v
+}
+func readConfigFile(key, path string) []byte {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		log.Fatalf("cannot read ADMITARR_%s: %v", key, err)
+	}
+	return b
 }
 func apiClient() *http.Client {
 	roots, e := x509.SystemCertPool()
@@ -358,10 +375,9 @@ func apiClient() *http.Client {
 		log.Fatal("invalid CA bundle")
 	}
 	if path := env("CA_FILE"); path != "" {
-		b, e := os.ReadFile(path)
-		must(e)
+		b := readConfigFile("CA_FILE", path)
 		if !roots.AppendCertsFromPEM(b) {
-			log.Fatal("invalid private CA")
+			log.Fatal("invalid private CA in ADMITARR_CA_FILE")
 		}
 	}
 	return &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -371,6 +387,7 @@ func serve(addr string, handler http.Handler) {
 	if strings.HasPrefix(addr, ":") && enabled("LOOPBACK_ONLY") {
 		addr = "127.0.0.1" + addr
 	}
+	finishStartup()
 	srv := &http.Server{Addr: addr, Handler: handler, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16384}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

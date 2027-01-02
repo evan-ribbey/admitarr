@@ -72,7 +72,7 @@ A shared origin requires a non-root path. Use slash-separated segments of letter
    ADMITARR_ADMIN_OIDC_GROUP=admitarr-admins
    ```
 
-5. [Start the dashboard](#start-the-dashboard) and choose **Sign in with Pocket ID**. Grant the groups scope. Test a member and a non-member in separate browser profiles. Confirm **Lock** ends dashboard access.
+5. [Start the dashboard](#start-the-dashboard) and choose **Sign in with Pocket ID**. Grant the groups scope. Test a member and a non-member in separate browser profiles. Confirm **Sign out** ends dashboard access.
 
 The client ID selects the OIDC secret mount in Compose. Native deployments set `ADMITARR_ADMIN_OIDC_SECRET_FILE` directly. Partial OIDC settings prevent startup. A failed login never falls back to an admin key.
 
@@ -81,7 +81,7 @@ The client ID selects the OIDC secret mount in Compose. Native deployments set `
 
 The dashboard requests `openid groups` and checks membership at sign-in. All members have the same privileges. New-account creation requires [web provisioning](#enable-provisioning).
 
-The server keeps sessions in memory for 15 minutes or until the ID token expires, whichever comes first. A secure, HTTP-only cookie survives page reloads. **Lock** ends the current Admitarr session across tabs in that browser. An expired or restored tab locks its own view without signing out a newer session. Pocket ID may remain signed in. After removing an admin, restart `admitarr-admin` to end all dashboard sessions immediately.
+The server keeps sessions in memory for 15 minutes or until the ID token expires, whichever comes first. A secure, HTTP-only cookie survives page reloads. **Sign out** ends the current Admitarr session across tabs in that browser. An expired or restored tab locks its own view without signing out a newer session. Pocket ID may remain signed in. After removing an admin, restart `admitarr-admin` to end all dashboard sessions immediately.
 
 The client uses [Pocket ID discovery](https://pocket-id.org/docs/reference/oidc), authorization code with S256 PKCE, `client_secret_post` and RS256 with exponent 65537. Discovery endpoints must share the HTTPS issuer origin. Check [scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims), TLS trust and clock synchronization if sign-in fails.
 
@@ -164,7 +164,7 @@ Run `docker compose config --quiet`, then `docker compose up -d --wait admitarr-
 
 - **Lost link.** Copy the link before closing the dialog. If delivery fails, inspect the invitation and Pocket ID account before [issuing a replacement](FAQ.md#recover-an-accepted-invitation). Never provision the same person twice.
 - **OIDC lockout.** Check group membership and client settings first. To deliberately restore key access, prepare a new key, remove the admin OIDC settings and recreate the dashboard. For default SSH access, also clear the origin and base path. Run only one dashboard.
-- **Local key rotation.** Lock, reload or 15 minutes of inactivity clears the key from the tab. To invalidate a copied key, replace the file and recreate the service.
+- **Local key rotation.** Reloading the page or leaving it idle for 15 minutes clears the key from the tab. To invalidate a copied key, replace the file and recreate the service.
 - **Storage.** Stop the dashboard, wizard and any one-shot operator before [backups](RELEASE.md#upgrade-and-rollback). Use the CLI or Compose for service configuration and diagnostics.
 
 ## Resource use

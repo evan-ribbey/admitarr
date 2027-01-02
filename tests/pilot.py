@@ -349,6 +349,7 @@ def run(tmp, stack):
     layout()
     text("Continue setup", exact=True).click()
     layout("Passkey")
+    assert page.locator("#controls .primary").count() == 1
     capture("passkey", "light")
     # A blocked first popup must not consume the only copy of the handoff.
     page.evaluate("window.savedOpen = window.open; window.open = () => null")
@@ -392,6 +393,8 @@ def run(tmp, stack):
     text("Can’t open Quick Connect?", exact=True).click()
     assert page.locator(".server span").inner_text() == env["ADMITARR_JELLYFIN"]
     page.locator(".server span").evaluate("el => el.textContent = 'https://media.example.com'")
+    text("My TV is connected", exact=True).wait_for()
+    text("Skip TV setup", exact=True).wait_for()
     capture("tv", "dark")
     field = page.get_by_label("Code from your TV")
     field.fill("123")
@@ -420,7 +423,7 @@ def run(tmp, stack):
             def skip_during_check(route):
                 attempts.append(route.request.post_data_json)
                 if len(attempts) == 1:
-                    second.get_by_text("Skip for now", exact=True).click()
+                    second.get_by_text("Skip TV setup", exact=True).click()
                     route.fulfill(status=202)
                 else:
                     route.fulfill(status=424)
@@ -486,6 +489,7 @@ def run(tmp, stack):
     helper.value.get_by_text("Your Seerr account matches").wait_for()
     text("Enjoy the show").wait_for()
     layout()
+    page.locator("article.complete").wait_for()
     capture("finish", "light")
     result = cli("list")
     assert "[credential-present oidc-session quickconnect-activity seerr-browser]" in result
@@ -517,12 +521,18 @@ def run(tmp, stack):
     resumed.close()
     without_cookie = browser.new_context(ignore_https_errors=True)
     fresh = without_cookie.new_page()
+    fresh.emulate_media(reduced_motion="reduce")
     fresh.goto(original)
+    fresh.evaluate("""() => {
+        window.transitions = 0;
+        document.querySelector("article").animate = () => window.transitions++;
+    }""")
     fresh.get_by_text("Continue setup", exact=True).click()
-    fresh.locator("#footer").filter(has_text="PROGRESS NOT SAVED").wait_for()
+    fresh.locator("#footer").filter(has_text="Progress not saved").wait_for()
     for label in ("Next", "Next", "Next", "Finish", "Back"):
         fresh.get_by_text(label, exact=True).click()
     fresh.get_by_text("Open Seerr", exact=True).wait_for()
+    assert fresh.evaluate("window.transitions") == 0
     assert not without_cookie.cookies()
     assert "progress=1/4" in cli("list")
     assert "Returning" not in fresh.locator("body").inner_text()
@@ -541,7 +551,7 @@ def run(tmp, stack):
     other.reload()
     other.get_by_text("Back", exact=True).wait_for()
     assert cli("list").count("progress=0/4") == 1
-    for label in ("I see my library", "Next", "Finish"):
+    for label in ("I see my library", "My TV is connected", "Finish"):
         other.get_by_text(label, exact=True).click()
     other.get_by_text("Enjoy the show").wait_for()
     other.get_by_text("Back", exact=True).click()

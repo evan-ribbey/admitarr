@@ -8,9 +8,9 @@ Start with a disposable non-admin identity. Keep normal invitations paused until
 
 Repeat on a dedicated hostname and at `/admin` on the guest host. Verify the callback and return path, then open an invitation at the guest root. Confirm that guest requests omit admin cookies.
 
-With a disposable client and a dedicated admin group, test an allowed member, a non-member and declined groups consent. Verify that local key access fails in OIDC mode. Check that **Lock** ends access, a removed member cannot sign back in, and restarting the console clears existing sessions. Keep callback parameters and tokens out of logs. Confirm that new users never receive the admin group.
+With a disposable client and a dedicated admin group, test an allowed member, a non-member and declined groups consent. Verify that local key access fails in OIDC mode. Check that **Sign out** ends access, a removed member cannot sign back in, and restarting the console clears existing sessions. Keep callback parameters and tokens out of logs. Confirm that new users never receive the admin group.
 
-In both login modes, lock the dashboard while a refresh is pending. Check that the response cannot reopen the dashboard or display a previous guest’s details.
+In both login modes, let the session expire while a refresh is pending. Check that the response cannot reopen the dashboard or display a previous guest’s details.
 
 ## Rehearse locally
 
@@ -93,7 +93,7 @@ Repeat on **iPhone Safari and a physical Android browser** with a fresh account 
 | Open Pocket ID and save a passkey | The wizard detects enrollment. Reload after opening Pocket ID and return to the original tab. A lost one-time link requires operator recovery. |
 | Switch apps, lock the phone and return | The same session resumes. A new sign-in with the expected provider and account advances the wizard. Old or unrelated activity does not. |
 | Approve the first TV, then disconnect it before library load | Approval alone leaves the wizard waiting or guided. Reconnect with a fresh code and open a title. |
-| Type a new TV code while a check runs | The code and keyboard focus stay in place. **Skip for now** works during a check. |
+| Type a new TV code while a check runs | The code and keyboard focus stay in place. **Skip TV setup** works during a check. |
 | Close the Seerr tab before finishing | The wizard offers another attempt and a manual sign-in path. |
 | Connect another physical TV | Both recognized clients appear in the list. Record any client requiring manual confirmation. |
 | Interrupt the pilot proxy briefly during a check | After restoration, saved progress returns automatically or via Retry. No second account or invitation is created. |

@@ -109,6 +109,7 @@ function action(text, run, primary=false) {
   return item;
 }
 function show(title, body) {
+  el('article').classList.remove('complete');
   document.title=title+' · '+brand.site;
   notice.classList.remove('error');
   controls.replaceChildren();
@@ -146,8 +147,15 @@ function navigation(step){
   const row=document.createElement('div');
   row.className='navigation';
   if(step>0) row.append(action('Back',()=>navigate(-1)));
-  if(step<4) row.append(action(step===3?'Finish':step===1&&!state.guide&&step===state.step?'I see my library':'Next',()=>navigate(1)));
-  controls.append(row);
+  if(step<4){
+    const current=!state.guide && step===state.step;
+    let label=step===3?'Finish':'Next';
+    if(current && step===1) label='I see my library';
+    if(current && step===2) label='My TV is connected';
+    row.append(action(label,()=>navigate(1)));
+  }
+  // Keep the manual fallback ahead of optional sign-in troubleshooting.
+  controls.insertBefore(row,step<2?controls.querySelector('details'):null);
 }
 
 function draw(s,step=s.step){
@@ -174,9 +182,9 @@ function draw(s,step=s.step){
       item.setAttribute('aria-label',item.textContent+(skipped?', skipped':s.guide||s.evidence[i]==='manual'?', reviewed':', complete'));
     }
   });
-  el('#label').textContent=step===4?'END OF GUIDE':'STEP '+(step+1)+' OF 4';
-  el('#footer').textContent=s.guide?'SETUP GUIDE  /  PROGRESS NOT SAVED':'GUEST  /  '+s.name;
-  const skip=()=>action('Skip for now',()=>navigate(1,true)).className='quiet';
+  el('#label').textContent=step===4?'End of guide':'Step '+(step+1)+' of 4';
+  el('#footer').textContent=s.guide?'Setup guide · Progress not saved':'Guest · '+s.name;
+  const skip=()=>action(step===2?'Skip TV setup':'Skip for now',()=>navigate(1,true)).className='quiet';
   const emailHelp='In '+provider+', choose “Other ways to sign in”. If you see “Email me a login code”, choose it and enter the code there. Then choose “Add passkey”. If email isn’t offered or no code arrives, ask your host for help.';
   if(step===0){
     const passkey='A passkey lets you sign in without a password. Use your face, fingerprint or screen lock when your device asks.';
@@ -198,8 +206,8 @@ function draw(s,step=s.step){
     help('No passkey or sign-in code?',emailHelp);
     help('Canceled a prompt or seeing another device?', 'Return to '+provider+' and choose “Add passkey” again. Choose this device or your usual password manager. Only enter your PIN in your device’s own prompt. Never send a code or PIN to your host.');
     if(s.check && !reviewing){
-      notice.textContent='Checking for a saved passkey. You can also choose Next.';
-      action('Check passkey',()=>request('check'));
+      notice.textContent='Checking automatically. Already saved your passkey? Choose Next.';
+      action('Check passkey',()=>request('check')).className='quiet recheck';
       if(!sameStep) deadline=Date.now()+300000;
       schedule();
     }
@@ -219,8 +227,8 @@ function draw(s,step=s.step){
       denied.append(copy);
     }
     if(s.observe && !reviewing){
-      notice.textContent='Checking for your sign-in. You can also confirm below when your library opens.';
-      action('Check sign-in',()=>request('check'));
+      notice.textContent='Checking automatically for your Jellyfin sign-in.';
+      action('Check sign-in',()=>request('check')).className='quiet recheck';
       if(!sameStep) deadline=Date.now()+300000;
       schedule();
     }
@@ -260,7 +268,7 @@ function draw(s,step=s.step){
       if(busy){notice.textContent='Please try again in a moment.';return;}
       if(s.tvEnabled && !reviewing) request('tv-start');
       window.open(s.jellyfin+'/web/#/quickconnect?code='+encodeURIComponent(value),'_blank','noopener,noreferrer');
-      notice.textContent='Approve the request in Jellyfin, then return here and choose Next when your TV shows your library. If no tab opened, allow pop-ups and try again.';
+      notice.textContent='Approve in Jellyfin. When your TV shows your library, return here and confirm the connection. If no tab opened, allow pop-ups and try again.';
     },true);
     const help=document.createElement('details');
     const summary=document.createElement('summary');
@@ -319,7 +327,12 @@ function draw(s,step=s.step){
     controls.prepend(note);
   }
   navigation(step);
+  el('article').classList.toggle('complete',step===4);
+
   if(!sameStep){
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      el('article').animate?.([{transform:'translateY(5px)',opacity:.82},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'});
+    }
     el('h1').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
@@ -327,7 +340,7 @@ function draw(s,step=s.step){
 function updateTV(){
   if(!el('#code').hasAttribute('aria-invalid')){
     notice.textContent=state.tvState==='approved'
-      ? 'Approved in Jellyfin. Waiting for activity from '+state.tvLabel+'. You can also choose Next.'
+      ? 'Approved in Jellyfin. Waiting for activity from '+state.tvLabel+'. You can also confirm the connection manually.'
       : 'Waiting for Quick Connect approval. Approve only your own TV in Jellyfin, then return here. If no tab opened, allow pop-ups and try again.';
   }
   schedule();
@@ -394,7 +407,7 @@ async function request(op){
       }
       if(state.step===2){
         state.tvState='';
-        notice.textContent='We couldn’t check your TV. Choose Next if your library is open, or try a new code.';
+        notice.textContent='We couldn’t check your TV. Choose “My TV is connected” if your library is open, or try a new code.';
         return;
       }
       if(state.step===3){

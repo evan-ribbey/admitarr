@@ -55,7 +55,10 @@ def check(browser, width):
     page.click("#apply")
     expect(page.locator(".row")).to_have_count(0)
     expect(page.locator("#search")).to_be_focused()
-    page.click("#lock")
+    expect(page.locator("#lock")).to_have_count(0)
+    expect(page.locator("#signout")).to_be_hidden()
+    page.evaluate("deadline = Date.now() - 1000")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(page.locator("#login")).to_be_visible()
     assert not page.input_value("#key")
     assert not errors
@@ -113,7 +116,7 @@ def check_pagination(browser):
     def listing(route):
         requests.append(route.request.url)
         rows = [dict(ID=str(i), Name=f"Guest {i}", Status="Started" if i else "Unused",
-                     Step=0, Expires="2031-01-01T12:00:00Z") for i in range(1001)]
+                     Step=i % 5, Expires="2031-01-01T12:00:00Z") for i in range(1001)]
         route.fulfill(json=dict(rows=rows, provision=False, welcome="https://example.org", version="test"))
 
     page.route(origin + "/list", listing)
@@ -121,6 +124,9 @@ def check_pagination(browser):
     page.fill("#key", "fixture")
     page.click("#login button")
     expect(page.locator(".row")).to_have_count(25)
+    expect(page.locator(".row").first).to_contain_text("Not opened")
+    expect(page.locator(".row").nth(2)).to_contain_text("TV setup")
+    assert page.locator(".row").first.bounding_box()["y"] < 420
     traffic.clear()
     page.click("#next")
     expect(page.locator("#range")).to_have_text("26–50 of 1001")
@@ -207,7 +213,7 @@ def check_oidc(browser):
     expect(page.locator("#dashboard")).to_be_visible()
     assert not logouts
     with page.expect_request(origin + "/oidc/logout"):
-        page.click("#lock")
+        page.click("#signout")
     expect(page.locator("#signin")).to_be_enabled()
     assert len(logouts) == 1
     page.close()

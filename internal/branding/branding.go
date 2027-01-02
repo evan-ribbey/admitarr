@@ -53,32 +53,44 @@ var Conflict = errors.New("settings changed")
 var Invalid = errors.New("invalid branding")
 
 func normalize(c *Config, old Config) error {
-	for field, limit := range map[*string]int{
-		&c.Site:     40,
-		&c.Provider: 40,
-		&c.Title:    80,
-		&c.Welcome:  240,
-		&c.SignIn:   240,
-		&c.Library:  240,
-		&c.TV:       240,
-		&c.Requests: 240,
+	_, err := normalizeFields(c, old)
+	return err
+}
+
+// Only startup reports the field name. The editor keeps its existing errors.
+func normalizeFields(c *Config, old Config) (string, error) {
+	for _, f := range []struct {
+		key   string
+		value *string
+		limit int
+	}{
+		{"NAME", &c.Site, 40}, {"PROVIDER", &c.Provider, 40}, {"TITLE", &c.Title, 80},
+		{"WELCOME", &c.Welcome, 240}, {"SIGN_IN", &c.SignIn, 240}, {"LIBRARY", &c.Library, 240},
+		{"TV", &c.TV, 240}, {"REQUESTS", &c.Requests, 240},
 	} {
-		*field = strings.TrimSpace(*field)
-		if utf8.RuneCountInString(*field) > limit || strings.IndexFunc(*field, unicode.IsControl) >= 0 {
-			return Invalid
+		v := strings.TrimSpace(*f.value)
+		if utf8.RuneCountInString(v) > f.limit || strings.IndexFunc(v, unicode.IsControl) >= 0 {
+			return f.key, Invalid
 		}
+		*f.value = v
 	}
-	for field, previous := range map[*[]byte][]byte{&c.Logo: old.Logo, &c.Background: old.Background, &c.Preview: old.Preview} {
-		if len(*field) == 0 || bytes.Equal(*field, previous) {
+	for _, f := range []struct {
+		key      string
+		value    *[]byte
+		previous []byte
+	}{
+		{"LOGO", &c.Logo, old.Logo}, {"BACKGROUND", &c.Background, old.Background}, {"PREVIEW", &c.Preview, old.Preview},
+	} {
+		if len(*f.value) == 0 || bytes.Equal(*f.value, f.previous) {
 			continue
 		}
-		clean, err := artwork(*field)
+		clean, err := artwork(*f.value)
 		if err != nil {
-			return err
+			return f.key, err
 		}
-		*field = clean
+		*f.value = clean
 	}
-	return nil
+	return "", nil
 }
 
 func read(path string, max int64) ([]byte, error) {
@@ -142,8 +154,8 @@ func New(dir string, env func(string) string) (*Manager, error) {
 		}
 		*target = b
 	}
-	if err := normalize(&d, Config{}); err != nil {
-		return nil, err
+	if key, err := normalizeFields(&d, Config{}); err != nil {
+		return nil, fmt.Errorf("ADMITARR_BRAND_%s: %w", key, err)
 	}
 	m := &Manager{path: filepath.Join(dir, "branding", "branding.json"), local: d}
 	m.defaults = builtins().with(d)

@@ -26,13 +26,13 @@ If Pocket ID works but Jellyfin denies access, ask your host to check your Jelly
 
 ## 3. Connect a TV
 
-No TV to set up? Choose **Skip for now**.
+No TV to set up? Choose **Skip TV setup**.
 
 1. Open Jellyfin on the TV. Enter the server address shown in the guide if asked.
 2. Select **Quick Connect**. Some TVs put it under **Manual Login**.
 3. On your phone, enter the six characters shown on **your own TV**. Choose **Review in Jellyfin**.
 4. Check the account and code, then approve the request. If the code is missing, open **Settings → Quick Connect** in Jellyfin and enter the TV code there.
-5. When the TV shows your library, return to setup. Choose **Next** if needed.
+5. When the TV shows your library, return to setup. Choose **My TV is connected** if needed.
 
 If Jellyfin didn’t open, allow pop-ups and choose **Review in Jellyfin** again. Use the current code on the TV if it changed. For another TV, choose **Connect another TV** if offered. Otherwise repeat the steps with a new code.
 

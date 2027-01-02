@@ -25,7 +25,7 @@ async function lock(signOut = false) {
   for (const id of ["heading","description","steps","warning","problem","notice","filters","range","server","stamp"]) {
     $(id).replaceChildren();
   }
-  $("dashboard").hidden = $("lock").hidden = true;
+  $("dashboard").hidden = true;
   editor.close();
   modal.close();
   $("rows").replaceChildren();
@@ -33,7 +33,7 @@ async function lock(signOut = false) {
   if (!oidc) return location.reload();
   $("sso").hidden = false;
   // An expiring or restored tab may now share a cookie with a newer login.
-  // Only an explicit Lock click should revoke the browser's current session.
+  // Only an explicit sign-out should revoke the browser's current session.
   $("signin").disabled = signOut;
   $("autherror").textContent = "Console locked. Pocket ID may still be signed in.";
   if (!signOut) return;
@@ -55,7 +55,7 @@ document.addEventListener("visibilitychange", () => {
   if (key && Date.now() >= deadline) lock();
 });
 window.addEventListener("pageshow", event => { if (event.persisted) lock(); });
-$("lock").onclick = () => lock(true);
+$("signout").onclick = () => lock(true);
 
 async function api(action, data = {}) {
   const started = generation;
@@ -88,7 +88,7 @@ async function run(output, fn) {
   const focused = document.activeElement;
   working = true;
   output.textContent = "";
-  const controls = [...document.querySelectorAll("button:enabled:not(#lock):not(nav button)")];
+  const controls = [...document.querySelectorAll("button:enabled:not(#signout):not(nav button)")];
   controls.forEach(b => b.disabled = true);
   try { await fn(); }
   catch (error) {
@@ -128,7 +128,11 @@ function renderPage(start) {
     const button = node("button", "", "row");
     const guest = node("span", "");
     guest.append(node("strong", r.Name), node("small", r.NewAccount ? "New account" : "Existing account"));
-    const step = node("span", r.Step + " of 4 steps");
+    const stage = ["Passkey setup", "Jellyfin sign-in", "TV setup", "Seerr sign-in", "Guide complete"][r.Step];
+    const progress = r.Status === "Unused" ? "Not opened" :
+      r.Status === "Expired" && r.Step < 4 ? "Stopped at " + stage : stage;
+    const step = node("span", progress);
+    step.append(node("span", " · " + r.Step + " of 4 steps", "sr-only"));
     const bar = node("progress", "");
     bar.setAttribute("aria-hidden", "true");
     bar.max = 4;
@@ -183,7 +187,7 @@ $("login").onsubmit = e => {
     try { await refresh(); } catch (error) { key = ""; throw error; }
     touch();
     $("login").hidden = true;
-    $("dashboard").hidden = $("lock").hidden = false;
+    $("dashboard").hidden = false;
     $("search").focus();
   });
 };
@@ -307,7 +311,7 @@ async function start() {
     const mode = await response.json();
     if (started !== generation) return;
     oidc = mode.oidc;
-    $("invalidate").hidden = !oidc;
+    $("signout").hidden = $("invalidate").hidden = !oidc;
     $("loading").hidden = true;
     if (!oidc) {
       $("login").hidden = false;
@@ -324,7 +328,7 @@ async function start() {
         key = "session";
         deadline = expires;
         touch();
-        $("dashboard").hidden = $("lock").hidden = false;
+        $("dashboard").hidden = false;
         return;
       }
     }

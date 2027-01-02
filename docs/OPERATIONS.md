@@ -9,6 +9,17 @@ Run commands from the project directory in a private terminal. Use the [same Com
 > [!IMPORTANT]
 > `invite` is for someone who already has a Pocket ID account. The name is a label. If Jellyfin requires a group, confirm membership in Pocket ID before sign-in. The wizard never grants that access. [Compare invite and provision](PROVISION.md#does-the-guest-need-the-jellyfin-group).
 
+## Check startup configuration
+
+Run `docker compose logs --since 10m admitarr admitarr-admin` after recreating the containers. The wizard, dashboard and optional Seerr bridge report configuration at startup. No logging flag is required.
+
+- **read** means the process looked up a nonempty variable. Look for **configuration validated** before the listener starts. A read alone does not confirm success or upstream connectivity.
+- **empty** means Compose supplied a blank value. Optional fields use their normal fallback.
+- **unused** lists nonempty `ADMITARR_` names the process did not read. Check spelling, the selected service and any feature prerequisites. Shared settings can appear here legitimately.
+- **saved guest settings override** means the dashboard has a value for that field. Clear that field in Guest experience to use its environment default.
+
+The diagnostics show variable names and feature modes. They omit raw values, key contents and secret filenames. If a name never appears, confirm Compose passes it to the right service. Editing `.env` alone does not update an existing container.
+
 ## Manage invitations
 
 ```bash

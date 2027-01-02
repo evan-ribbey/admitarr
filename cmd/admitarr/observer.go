@@ -80,5 +80,5 @@ func observer(browser string) (*jellyfin.Client, string, error) {
 		client.Transport.(*http.Transport).DialContext = dial
 		route = "pinned Tailscale IP (no DNS fallback)"
 	}
-	return &jellyfin.Client{Origin: api, Provider: provider, Key: readKey(keyFile), HTTP: client}, route, nil
+	return &jellyfin.Client{Origin: api, Provider: provider, Key: readKey("JELLYFIN_KEY_FILE"), HTTP: client}, route, nil
 }

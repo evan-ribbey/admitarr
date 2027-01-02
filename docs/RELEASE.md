@@ -42,7 +42,7 @@ Check [published releases](https://github.com/evan-ribbey/admitarr/releases) bef
 | --- | --- |
 | 0.1.0 | Prepare the branding directory and memory settings below. Review [earlier installations](#earlier-installations) for old image names, source builds or overlays. |
 | RC1 or RC2 | Check the memory settings below. For RC1, add the optional sync setting if wanted. See [artwork rollback](#if-something-fails) before changing images. |
-| RC3 or RC4 with current settings | Only change the image pin. Keep your existing `.env`, mounts and secrets. |
+| RC3 through RC5 with current settings | Only change the image pin. Keep your existing `.env`, mounts and secrets. |
 
 ### From 0.1.0
 

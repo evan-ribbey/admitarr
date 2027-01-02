@@ -7,7 +7,7 @@ Admitarr 0.2 guides guests through their first sign-in and lets hosts match the 
 ### Guest setup
 
 - Explain passkeys and switching apps. Guests can confirm when they see their Jellyfin library and retry a blocked setup tab while the one-time link is still available.
-- Keep the TV code and keyboard focus during checks. Respect **Skip for now** and offer a retry if Jellyfin is blocked or the Seerr helper closes or times out.
+- Keep the TV code and keyboard focus during checks. Respect **Skip TV setup** and offer a retry if Jellyfin is blocked or the Seerr helper closes or times out.
 - Wrap steps and dashboard filters at larger text sizes. Announce dashboard updates and preserve keyboard focus after actions.
 
 ### Branding and administration
@@ -16,12 +16,22 @@ Admitarr 0.2 guides guests through their first sign-in and lets hosts match the 
 - Set `ADMITARR_BRAND_FROM_POCKET_ID=true` to sync the public instance name, logo and background at startup and hourly. Explicit overrides win. Artwork supports up to 10 MiB per image, including animated images and sandboxed SVGs.
 - Upload only changed artwork. Keep the last working logo during temporary fetch failures and preserve JPEG orientation.
 - End all dashboard sessions and pending sign-ins, protect newer sessions from stale tabs and record administrative events without guest details or tokens. Validate usernames before creating accounts.
+- Report environment settings read at startup, unused or blank variables and saved branding overrides. Identify invalid settings and unreadable secret files by variable name.
+- Show the current invitation stage in a compact dashboard. Keep Pocket ID sign-out in the footer and remove the header Lock button.
 
 ### Upgrading from 0.1.0
 
 - [Back up the stack and update Compose](https://github.com/evan-ribbey/admitarr/blob/main/docs/RELEASE.md#upgrading-to-02) before starting. Create `data/branding` for UID 65532, mount it read-only in the wizard and review memory limits for both services.
 - New-account links default to four hours. Existing invitations keep their deadlines. The current example clears expired records daily. Set `ADMITARR_PRUNE_INTERVAL=0` for manual cleanup.
 - Reserve space for redemption and manual progress within the 4 MiB snapshot limit. Optional checks can fall back to instructions when space runs low.
+
+## v0.2.0-rc.5
+
+From RC4, change the shared image and any separate Admitarr pins to `ghcr.io/evan-ribbey/admitarr:v0.2.0-rc.5`. Keep your Compose settings, secrets, mounts and invitation data. [Upgrade and rollback guide](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.5/docs/RELEASE.md#upgrading-to-02).
+
+- Check [startup diagnostics](https://github.com/evan-ribbey/admitarr/blob/v0.2.0-rc.5/docs/OPERATIONS.md#check-startup-configuration) for variables read, empty or unused by each service, saved branding overrides and configuration errors. No logging flag is required.
+- See more invitations on mobile and the current setup stage for each guest. The header Lock button is gone. Local key access still expires after inactivity or reload. Pocket ID users can sign out in the footer.
+- Find manual navigation beside setup actions and choose **Skip TV setup** or **My TV is connected**. The updated guide includes a ticket on the final screen and honors reduced motion.
 
 ## v0.2.0-rc.4
 

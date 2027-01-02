@@ -9,9 +9,9 @@ Guests can use Quick Connect even without automatic detection. The [guest walkth
 1. Finish Jellyfin sign-in in a browser. For automatic detection, look for `oidc-session` in the [operator listing](OPERATIONS.md).
 2. Open Jellyfin on the TV. Enter the server address shown in Admitarr and select **Quick Connect**.
 3. Enter the six characters in the wizard. Choose **Review in Jellyfin** and approve only your own TV’s code.
-4. Open a library on the TV, then return to setup. Choose **Next** if needed.
+4. Open a library on the TV, then return to setup. Choose **My TV is connected** if needed.
 
-**Adding a second TV?** After automatic detection, choose **Connect another TV** on the Seerr step. With manual setup, approve each TV before choosing **Next**. Start each attempt with a fresh code.
+**Adding a second TV?** After automatic detection, choose **Connect another TV** on the Seerr step. With manual setup, approve each TV before choosing **My TV is connected**. Start each attempt with a fresh code.
 
 ## What counts as connected?
 

@@ -93,7 +93,7 @@ Repeat on **iPhone Safari and a physical Android browser** with a fresh account 
 | Open Pocket ID and save a passkey | The wizard detects enrollment. Reload after opening Pocket ID and return to the original tab. A lost one-time link requires operator recovery. |
 | Switch apps, lock the phone and return | The same session resumes. A new sign-in with the expected provider and account advances the wizard. Old or unrelated activity does not. |
 | Approve the first TV, then disconnect it before library load | Approval alone leaves the wizard waiting or guided. Reconnect with a fresh code and open a title. |
-| Type a new TV code while a check runs | The code and keyboard focus stay in place. **Skip for now** works during a check. |
+| Type a new TV code while a check runs | The code and keyboard focus stay in place. **Skip TV setup** works during a check. |
 | Close the Seerr tab before finishing | The wizard offers another attempt and a manual sign-in path. |
 | Connect another physical TV | Both recognized clients appear in the list. Record any client requiring manual confirmation. |
 | Interrupt the pilot proxy briefly during a check | After restoration, saved progress returns automatically or via Retry. No second account or invitation is created. |

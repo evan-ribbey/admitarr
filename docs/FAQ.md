@@ -72,7 +72,7 @@ A session that already existed when the wizard started won’t count. Confirm th
 <details>
 <summary><strong>TV approval succeeded but setup did not advance</strong></summary>
 
-Open the TV library and return to the wizard. If the review page does not open, expand **Can’t open Quick Connect?** and follow the manual steps. Approval alone cannot confirm TV activity. Use **Next** when appropriate. [TV detection](TV.md) requires a matched sign-in and an identifiable client.
+Open the TV library and return to the wizard. If the review page does not open, expand **Can’t open Quick Connect?** and follow the manual steps. Approval alone cannot confirm TV activity. Use **My TV is connected** when appropriate. [TV detection](TV.md) requires a matched sign-in and an identifiable client.
 
 </details>
 

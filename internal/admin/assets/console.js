@@ -128,7 +128,11 @@ function renderPage(start) {
     const button = node("button", "", "row");
     const guest = node("span", "");
     guest.append(node("strong", r.Name), node("small", r.NewAccount ? "New account" : "Existing account"));
-    const step = node("span", r.Step + " of 4 steps");
+    const stage = ["Passkey setup", "Jellyfin sign-in", "TV setup", "Seerr sign-in", "Guide complete"][r.Step];
+    const progress = r.Status === "Unused" ? "Not opened" :
+      r.Status === "Expired" && r.Step < 4 ? "Stopped at " + stage : stage;
+    const step = node("span", progress);
+    step.append(node("span", " · " + r.Step + " of 4 steps", "sr-only"));
     const bar = node("progress", "");
     bar.setAttribute("aria-hidden", "true");
     bar.max = 4;

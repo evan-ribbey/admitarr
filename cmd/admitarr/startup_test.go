@@ -55,6 +55,12 @@ func TestStartupDiagnostics(t *testing.T) {
 	if strings.Contains(msg, "ADMITARR_BAD") {
 		t.Fatal("unsafe variable name logged")
 	}
+	for _, path := range []string{filepath.Join(dir, "private-missing"), filepath.Join(dir, "branding", "branding.json")} {
+		msg := run("serve", false, "ADMITARR_DATA="+path, "ADMITARR_SEERR=https://requests.example", "ADMITARR_JELLYFIN=https://media.example", "ADMITARR_POCKET=https://id.example")
+		if !strings.Contains(msg, "ADMITARR_DATA:") {
+			t.Fatal("missing storage diagnostic")
+		}
+	}
 	for _, tc := range []struct{ mode, setting, want string }{
 		{"admin", "ADMITARR_ADMIN_KEY_FILE=" + filepath.Join(dir, "private-file"), "cannot read ADMITARR_ADMIN_KEY_FILE"},
 		{"serve", "ADMITARR_BRAND_FROM_POCKET_ID=private-invalid", "expected true or false in ADMITARR_BRAND_FROM_POCKET_ID"},

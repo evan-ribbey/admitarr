@@ -203,6 +203,19 @@ def check_oidc(browser):
         expect(page.locator(selector)).to_have_value("")
     expect(page.locator("#signin")).to_be_enabled()
     assert not logouts
+    expect(page.locator("#signin")).to_be_focused()
+    # The network may resume before a suspended tab runs its expiry timer.
+    page.reload()
+    expect(page.locator("#dashboard")).to_be_visible()
+    delayed = []
+    page.route(origin + "/list", lambda route: delayed.append(route), times=1)
+    with page.expect_request(origin + "/list"):
+        page.click("#refresh")
+    page.evaluate("deadline = Date.now() - 1")
+    delayed[0].fulfill(json=dict(rows=[], welcome="Late response", version="late"))
+    expect(page.locator("#signin")).to_be_focused()
+    expect(page.locator("#server")).to_be_empty()
+    assert not logouts
     # An old tab expiring must not sign out a freshly authenticated tab.
     page.reload()
     expect(page.locator("#dashboard")).to_be_visible()

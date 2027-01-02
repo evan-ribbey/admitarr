@@ -27,6 +27,8 @@ jobs:
       - run: CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o /tmp/admitarr-relay.exe ./cmd/admitarr-relay
       - run: docker build -t admitarr:test .
       - run: bash tests/container.sh
+      - name: Exercise maximum artwork under Compose memory limits
+        run: python3 tests/artwork_load.py --image admitarr:test
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -38,6 +40,12 @@ jobs:
         with:
           go-version: '1.26.12'
           cache: false
+      - name: Check out the original stable issuer for upgrade testing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: cace9e08a9bf08feb166d4843386b760d08d205f # v0.1.0
+          path: previous-stable
+          persist-credentials: false
       - name: Run disposable browser pilot with simulated services
         run: |
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/admitarr" ./cmd/admitarr
@@ -46,6 +54,11 @@ jobs:
           "$RUNNER_TEMP/pilot/bin/python" -m playwright install --with-deps --only-shell chromium
           "$RUNNER_TEMP/pilot/bin/python" tests/pilot.py "$RUNNER_TEMP/admitarr"
           "$RUNNER_TEMP/pilot/bin/python" tests/admin.py "$RUNNER_TEMP/admitarr"
+      - name: Redeem a v0.1.0 invitation on the current build
+        run: |
+          (cd previous-stable && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/previous" ./cmd/admitarr)
+          # Keep the screenshots from the same-version pilot.
+          env -u RUNNER_TEMP "$RUNNER_TEMP/pilot/bin/python" tests/pilot.py "$RUNNER_TEMP/admitarr" "$RUNNER_TEMP/previous"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: console-layout

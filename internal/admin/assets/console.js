@@ -36,12 +36,12 @@ async function lock(signOut = false) {
   // Only an explicit sign-out should revoke the browser's current session.
   $("signin").disabled = signOut;
   $("autherror").textContent = "Console locked. Pocket ID may still be signed in.";
-  if (!signOut) return;
+  if (!signOut) { $("signin").focus(); return; }
   try {
     await api("oidc/logout");
   } catch {
     $("autherror").textContent = "Couldn’t confirm sign-out. Clear this site’s cookies before leaving the device.";
-  } finally { $("signin").disabled = false; }
+  } finally { $("signin").disabled = false; $("signin").focus(); }
 }
 function touch() {
   if (!key) return;
@@ -66,6 +66,8 @@ async function api(action, data = {}) {
     signal:AbortSignal.timeout(action === "branding/save" ? 190000 : 20000)
   });
   const body = await response.text();
+  // A sleeping tab can resume a pending response before its timer fires.
+  if (started === generation && key && Date.now() >= deadline) lock();
   if (started !== generation) throw Error("Console locked.");
   if (response.status === 429) throw throttled;
   if (response.status === 401) {
@@ -306,7 +308,7 @@ $("signin").onclick = async () => {
 async function start() {
   const started = generation;
   try {
-    const response = await fetch("./auth", {cache:"no-store", redirect:"error"});
+    const response = await fetch("./auth", {cache:"no-store", redirect:"error", signal:AbortSignal.timeout(20000)});
     if (!response.ok) throw Error();
     const mode = await response.json();
     if (started !== generation) return;

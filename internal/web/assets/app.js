@@ -347,7 +347,7 @@ function updateTV(){
 }
 function schedule(){
   if(!state.tvState && Date.now()>=deadline){
-    notice.textContent='Automatic checks paused. Continue below or check again manually.';
+    notice.textContent='Automatic checks paused. Continue or check again manually.';
     return;
   }
   if(!document.hidden){
@@ -415,13 +415,13 @@ async function request(op){
         return;
       }
       state.observe=false;
-      notice.textContent='We couldn’t check your sign-in. Confirm below when your library opens.';
+      notice.textContent='We couldn’t check your sign-in. Choose “I see my library” when it opens.';
       return;
     }
     if(response.status===202){
       failures=0;
       if(op==='tv-check'){schedule();return;}
-      notice.textContent=state.step===1?'Waiting for Jellyfin. Confirm below when your library opens.':'Waiting for a passkey. You can also choose Next.';
+      notice.textContent=state.step===1?'Waiting for Jellyfin. Choose “I see my library” when it opens.':'Waiting for a passkey. You can also choose Next.';
       schedule();return;
     }
 

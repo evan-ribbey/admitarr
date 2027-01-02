@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"os"
 	"regexp"
@@ -62,16 +64,25 @@ func finishStartup() {
 	log.Print("startup: configuration validated")
 }
 
+// Storage errors can contain a configured path, even during branding startup.
+func checkStorage(err error) {
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		log.Fatalf("ADMITARR_DATA: %s failed: %v", pe.Op, pe.Err)
+	}
+	must(err)
+}
+
 func loadBrand(dir string) *branding.Manager {
 	m, err := branding.New(dir, env)
 	if err != nil {
-		log.Fatalf("cannot load branding defaults or saved settings: %v", err)
+		checkStorage(fmt.Errorf("cannot load branding defaults or saved settings: %w", err))
 	}
 	if startupReads == nil {
 		return m
 	}
 	s, err := m.Settings()
-	must(err)
+	checkStorage(err)
 	o := s.Overrides
 	for _, field := range []struct {
 		name  string

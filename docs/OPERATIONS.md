@@ -13,10 +13,12 @@ Run commands from the project directory in a private terminal. Use the [same Com
 
 Run `docker compose logs --since 10m admitarr admitarr-admin` after recreating the containers. The wizard, dashboard and optional Seerr bridge report configuration at startup. No logging flag is required.
 
-- **read** means the process looked up a nonempty variable. Look for **configuration validated** before the listener starts. A read alone does not confirm success or upstream connectivity.
+- **read** means the process looked up a nonempty variable. Look for **configuration validated** before the listener starts. The **Admitarr listening** message confirms the port was bound. Neither message confirms upstream connectivity.
 - **empty** means Compose supplied a blank value. Optional fields use their normal fallback.
 - **unused** lists nonempty `ADMITARR_` names the process did not read. Check spelling, the selected service and any feature prerequisites. Shared settings can appear here legitimately.
 - **saved guest settings override** means the dashboard has a value for that field. Clear that field in Guest experience to use its environment default.
+
+If storage startup fails, check the directory configured by `ADMITARR_DATA` (default `/data`) and its permissions. The error reports the failed operation without printing the directory path.
 
 The diagnostics show variable names and feature modes. They omit raw values, key contents and secret filenames. If a name never appears, confirm Compose passes it to the right service. Editing `.env` alone does not update an existing container.
 
